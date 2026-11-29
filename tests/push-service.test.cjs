@@ -84,17 +84,18 @@ test('token cleanup uses a transaction and preserves a newer device token', asyn
 test('callable rejects unauthorized callers and client-supplied recipients before reading tokens', async () => {
   const { dispatchNotification } = load(path.resolve(__dirname, '../functions/src/dispatcher.ts'));
   const reads = [];
-  const io = { read: async (path) => { reads.push(path); return { role: ({ 'users/assistant': 'asprak', 'users/lab': 'aslab', 'users/legacy': 'asisten' })[path] ?? 'praktikan' }; },
+  const io = { read: async (path) => { reads.push(path); return path.startsWith('staf_terdaftar/') ? { role: 'asprak' } : { role: ({ 'users/assistant': 'asprak', 'users/lab': 'aslab', 'users/legacy': 'asisten' })[path] ?? 'praktikan' }; },
     members: async () => { assert.fail('no recipient lookup allowed'); } };
   const request = { jenis: 'keputusan_izin', izinId: 'permit' };
   for (const uid of [undefined, 'student', 'lab', 'legacy']) {
-    await assert.rejects(dispatchNotification(uid, request, io), (error) => error.code === 'permission-denied');
+    await assert.rejects(dispatchNotification(uid, request, io, { email: 'assistant@example.test', emailVerified: true }), (error) => error.code === 'permission-denied');
   }
-  await assert.rejects(dispatchNotification('assistant', { ...request, uids: ['outsider'] }, io),
+  await assert.rejects(dispatchNotification('assistant', { ...request, uids: ['outsider'] }, io, { email: 'assistant@example.test', emailVerified: true }),
     (error) => error.code === 'invalid-argument');
-  await assert.rejects(dispatchNotification('assistant', { ...request, izinId: '../other' }, io),
+  await assert.rejects(dispatchNotification('assistant', { ...request, izinId: '../other' }, io, { email: 'assistant@example.test', emailVerified: true }),
     (error) => error.code === 'invalid-argument');
-  assert.ok(reads.every((path) => path.startsWith('users/')));
+  assert.ok(reads.every((path) => path.startsWith('users/') || path.startsWith('staf_terdaftar/')));
+  await assert.rejects(dispatchNotification('assistant', request, io, { email: 'assistant@example.test', emailVerified: false }), e => e.code === 'permission-denied');
 });
 
 test('upstream errors never expose tokens in the callable result', async () => {

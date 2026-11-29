@@ -11,9 +11,13 @@ export async function dispatchNotification(
   uid: string | undefined,
   input: unknown,
   io: { read: ReadDocument; members: (classId: string) => Promise<string[]> },
+  identity?: { email?: string; emailVerified: boolean },
 ) {
   if (!uid || (await io.read(`users/${uid}`))?.role !== 'asprak') {
     throw new NotificationError('permission-denied', 'Hanya Asprak yang dapat mengirim notifikasi.');
+  }
+  if (!identity?.emailVerified || !identity.email || (await io.read(`staf_terdaftar/${identity.email.toLowerCase()}`))?.role !== 'asprak') {
+    throw new NotificationError('permission-denied', 'Email staf harus terverifikasi dan cocok dengan whitelist.');
   }
   const data = input as Record<string, unknown> | null;
   const fields: Record<string, string[]> = {

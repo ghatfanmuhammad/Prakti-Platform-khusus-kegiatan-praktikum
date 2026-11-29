@@ -1,7 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createUserWithEmailAndPassword,
   deleteUser,
-  onAuthStateChanged,
+  onIdTokenChanged,
+  sendEmailVerification,
+  reload,
   signInWithEmailAndPassword,
   signOut,
   type User,
@@ -14,10 +17,7 @@ import {
 } from 'firebase/firestore';
 
 import type { CurrentUser, Role } from '../types';
-<<<<<<< HEAD
-=======
 import { isRole, ROLE_LABELS } from '../features/auth/roles';
->>>>>>> origin/main
 import { auth, db } from './firebase';
 
 export type UserRole = Role;
@@ -70,6 +70,8 @@ export function formatAuthError(errorCode: string, context?: { role?: UserRole }
         : 'Akses ditolak. Data pendaftaran tidak valid.';
     case 'app/role-needs-migration':
       return 'Peran akun lama belum dimigrasikan. Hubungi koordinator; akun dan data Anda tetap tersimpan.';
+    case 'app/email-verification-required':
+      return 'Verifikasi email staf dahulu, lalu tekan Saya sudah verifikasi. Akun dan data tetap tersimpan.';
     case PROFILE_NOT_FOUND:
       return 'Profil akun tidak ditemukan. Silakan daftar ulang atau hubungi koordinator.';
     default:
@@ -81,20 +83,9 @@ export function formatAuthError(errorCode: string, context?: { role?: UserRole }
  * Mengubah profil Firestore menjadi bentuk user yang dipakai state aplikasi.
  */
 export function toCurrentUser(profile: UserProfile): CurrentUser {
-<<<<<<< HEAD
-  if (profile.role === 'aslab') {
-    return { role: 'aslab', aslab: { id: profile.uid, nama: profile.name } };
-  }
-  if (profile.role === 'asprak') {
-    return { role: 'asprak', asprak: { id: profile.uid, nama: profile.name } };
-  }
-  if (profile.role === 'asisten') {
-    return { role: 'asisten', asisten: { id: profile.uid, nama: profile.name } };
-=======
   if (!isRole(profile.role)) throw new AppAuthError('app/role-needs-migration', 'Peran akun belum didukung.');
   if (profile.role !== 'praktikan') {
     return { role: profile.role, asisten: { id: profile.uid, nama: profile.name } };
->>>>>>> origin/main
   }
   return {
     role: 'praktikan',
@@ -102,61 +93,73 @@ export function toCurrentUser(profile: UserProfile): CurrentUser {
   };
 }
 
-/**
- * Registrasi SRS-019. Role staf harus cocok dengan email dan role di staf_terdaftar; rules adalah otoritas.
- */
-export async function registerUser(
-  email: string,
-  pass: string,
-  name: string,
-  role: UserRole,
-  nimOrCode: string,
-): Promise<UserProfile> {
-  if (!isRole(role)) throw new AppAuthError('permission-denied', 'Peran tidak valid.');
-  const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), pass);
-  const uid = cred.user.uid;
+const draftKey = (uid: string) => `prakti:registrasi-staf:${uid}`;
 
-  const profile: UserProfile = {
-    uid,
-    // Pakai email dari Firebase Auth (sudah dinormalisasi) agar cocok dengan token di Security Rules
-    email: cred.user.email ?? email.trim().toLowerCase(),
-    name: name.trim(),
-    role,
-    nimOrCode: nimOrCode.trim(),
-  };
+export async function pendingStaffRegistration(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!user) return false;
+  const profile = await getUserProfile(user.uid);
+  return !profile || (profile.role !== 'praktikan' && !user.emailVerified);
+}
 
-  try {
-    // Simpan data peran dan identitas pengguna ke koleksi Firestore "users"
-    await setDoc(doc(db, 'users', uid), {
-      ...profile,
-      createdAt: serverTimestamp(),
-    });
-  } catch (err) {
-    // Profil gagal disimpan (mis. ditolak Security Rules): hapus akun Auth
-    // supaya tidak ada akun "yatim" tanpa profil/peran.
-    await deleteUser(cred.user).catch(() => signOut(auth));
-    throw err;
+export async function resendStaffVerification(): Promise<void> {
+  if (!auth.currentUser) throw new AppAuthError(PROFILE_NOT_FOUND, 'Masuk kembali untuk melanjutkan.');
+  await sendEmailVerification(auth.currentUser);
+}
+
+// A draft is local only and never grants a role. Rules verify Auth email ownership and whitelist.
+export async function completeStaffRegistration(fallback?: { name: string; role: UserRole; nimOrCode: string }): Promise<UserProfile> {
+  const user = auth.currentUser;
+  if (!user) throw new AppAuthError(PROFILE_NOT_FOUND, 'Masuk kembali untuk melanjutkan.');
+  await reload(user);
+  await user.getIdToken(true);
+  if (!user.emailVerified) throw new AppAuthError('app/email-verification-required', 'Email belum terverifikasi.');
+  const existing = await getUserProfile(user.uid);
+  if (existing) {
+    if (!isRole(existing.role)) throw new AppAuthError('app/role-needs-migration', 'Peran akun lama harus dimigrasikan.');
+    return existing;
   }
-
+  const saved = await AsyncStorage.getItem(draftKey(user.uid));
+  const draft = saved ? JSON.parse(saved) as UserProfile : fallback;
+  if (!draft || !isRole(draft.role) || draft.role === 'praktikan' || !draft.name.trim() || !draft.nimOrCode.trim())
+    throw new AppAuthError('app/profile-not-found', 'Lengkapi nama, kode, dan peran staf untuk melanjutkan.');
+  const profile: UserProfile = { uid: user.uid, email: user.email ?? '', name: draft.name.trim(), role: draft.role, nimOrCode: draft.nimOrCode.trim() };
+  await setDoc(doc(db, 'users', user.uid), { ...profile, createdAt: serverTimestamp() });
+  await AsyncStorage.removeItem(draftKey(user.uid));
   return profile;
 }
 
-/**
- * Login pengguna (SRS-007)
- */
-export async function loginUser(email: string, pass: string): Promise<UserProfile> {
-  const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
-  const profile = await getUserProfile(cred.user.uid);
-
-  if (!profile) {
-    await signOut(auth);
-    throw new AppAuthError(PROFILE_NOT_FOUND, 'Data profil pengguna tidak ditemukan di Firestore.');
+export async function registerUser(email: string, pass: string, name: string, role: UserRole, nimOrCode: string): Promise<UserProfile> {
+  if (!isRole(role)) throw new AppAuthError('permission-denied', 'Peran tidak valid.');
+  const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), pass);
+  const profile: UserProfile = { uid: cred.user.uid, email: cred.user.email ?? email.trim().toLowerCase(), name: name.trim(), role, nimOrCode: nimOrCode.trim() };
+  if (role !== 'praktikan') {
+    await AsyncStorage.setItem(draftKey(profile.uid), JSON.stringify(profile));
+    await sendEmailVerification(cred.user);
+    throw new AppAuthError('app/email-verification-required', 'Verifikasi email sebelum melanjutkan registrasi staf.');
   }
+  try {
+    await setDoc(doc(db, 'users', profile.uid), { ...profile, createdAt: serverTimestamp() });
+  } catch (error) {
+    await deleteUser(cred.user).catch(() => signOut(auth));
+    throw error;
+  }
+  return profile;
+}
 
+export async function loginUser(email: string, pass: string): Promise<UserProfile> {
+  const { user } = await signInWithEmailAndPassword(auth, email.trim(), pass);
+  const profile = await getUserProfile(user.uid);
+  if (!profile) {
+    if (!user.emailVerified) throw new AppAuthError('app/email-verification-required', 'Lanjutkan verifikasi email.');
+    return completeStaffRegistration();
+  }
   if (!isRole(profile.role)) {
     await signOut(auth);
     throw new AppAuthError('app/role-needs-migration', 'Peran akun lama harus dimigrasikan.');
   }
+  if (profile.role !== 'praktikan' && !user.emailVerified)
+    throw new AppAuthError('app/email-verification-required', 'Verifikasi kepemilikan email staf.');
   return profile;
 }
 
@@ -182,5 +185,5 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
  * Memantau perubahan status login pengguna secara real-time
  */
 export function subscribeAuth(callback: (user: User | null) => void) {
-  return onAuthStateChanged(auth, callback);
+  return onIdTokenChanged(auth, callback);
 }

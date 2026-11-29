@@ -5,7 +5,7 @@ export const isRole = (role: unknown): role is Role => role === 'aslab' || role 
 export const userUid = (user: CurrentUser) => user.role === 'praktikan' ? user.praktikan.id : user.asisten.id;
 
 export const ROUTES: Record<Role, readonly string[]> = {
-  aslab: ['index', 'profile', 'data', 'maps', 'rekap'],
+  aslab: ['kelola-lab', 'impor-lab', 'impor-praktikan', 'impor-asprak', 'index', 'profile', 'data', 'maps', 'rekap'],
   asprak: ['index', 'profile', 'data', 'maps', 'jadwal', 'sesi', 'rekap', 'izin'],
   praktikan: ['index', 'profile', 'data', 'maps', 'jadwal', 'sesi', 'presensi', 'riwayat', 'status-izin', 'ajukan-izin'],
 };

@@ -240,73 +240,6 @@ function useScopedCollection<T extends { id: string }>(name: string, key: string
 export function usePracticumData(identity: Identity | null, retry: number) {
   const uid = identity?.uid;
   const student = identity?.role === 'praktikan';
-<<<<<<< HEAD
-  const aslab = identity?.role === 'aslab';
-  const asprak = identity?.role === 'asprak';
-  const legacyAssistant = identity?.role === 'asisten';
-
-  const sources = useMemo(() => {
-    if (!uid) {
-      return { classes: null, participants: null, pengampu: null, codes: null, attendance: null };
-    }
-    const participants = collection(db, 'participants');
-    const attendance = collection(db, 'attendance');
-    return {
-      classes: aslab
-        ? query(collection(db, 'classes'), where('aslabUid', '==', uid))
-        : legacyAssistant
-          ? collection(db, 'classes')
-          : null,
-      participants: student
-        ? query(participants, where('uid', '==', uid))
-        : legacyAssistant
-          ? participants
-          : null,
-      pengampu: asprak ? query(collection(db, 'pengampu'), where('uid', '==', uid)) : null,
-      codes: legacyAssistant || asprak ? collection(db, 'sessionCodes') : null,
-      attendance: student ? query(attendance, where('praktikanId', '==', uid)) : attendance,
-    };
-  }, [aslab, asprak, legacyAssistant, student, uid]);
-
-  const allClasses = useLiveCollection<PracticumClass>(sources.classes, retry);
-  const directParticipants = useLiveCollection<Participant>(sources.participants, retry);
-  const pengampu = useLiveCollection<Pengampu>(sources.pengampu, retry);
-  const codes = useLiveCollection<CodeRecord>(sources.codes, retry);
-  const attendance = useLiveCollection<AttendanceRecord>(sources.attendance, retry);
-
-  const classIds = student
-    ? directParticipants.data.map((p) => p.classId)
-    : asprak
-      ? pengampu.data.map((p) => p.classId)
-      : allClasses.data.map((c) => c.id);
-  const classKey = [...new Set(classIds)].sort().join(',');
-  const watchKlassDoc = student || asprak;
-  const watchParticipantsByClass = aslab || asprak;
-  const tree = useClassRecords(classKey, uid, watchKlassDoc, watchParticipantsByClass, retry);
-
-  const classes = useMemo(
-    () =>
-      watchKlassDoc
-        ? Object.values(tree.data).flatMap(({ klass }) => (klass ? [klass] : []))
-        : allClasses.data,
-    [watchKlassDoc, tree.data, allClasses.data],
-  );
-
-  const participants = useMemo<LiveData<Participant[]>>(() => {
-    if (!watchParticipantsByClass) return directParticipants;
-    const merged = Object.values(tree.data).flatMap((entry) => entry.participants);
-    return live(merged, allClasses.loading || pengampu.loading || tree.loading, tree.error);
-  }, [
-    watchParticipantsByClass,
-    directParticipants,
-    tree.data,
-    tree.loading,
-    tree.error,
-    allClasses.loading,
-    pengampu.loading,
-  ]);
-
-=======
   const owner = identity?.role === 'aslab';
   const assistant = identity?.role === 'asprak';
   const sources = useMemo(() => ({
@@ -318,15 +251,15 @@ export function usePracticumData(identity: Identity | null, retry: number) {
   const memberships = useLiveCollection<Participant>(sources.memberships, retry);
   const classIds = owner ? allClasses.data.map((c) => c.id) : memberships.data.map((p) => p.classId);
   const classKey = [...new Set(classIds)].sort().join(',');
-  const tree = useClassRecords(classKey, uid, !owner, retry);
+  const tree = useClassRecords(classKey, uid, !owner, false, retry);
   const roster = useScopedCollection<Participant>('participants', classKey, !!uid && !student, retry);
   const participants = student ? memberships : roster;
+  const pengampu = useScopedCollection<import('./models').Pengampu>('pengampu', classKey, !!uid && owner, retry);
   const codes = useScopedCollection<CodeRecord>('sessionCodes', classKey, assistant, retry);
   const ownAttendance = useLiveCollection<AttendanceRecord>(sources.attendance, retry);
   const classAttendance = useScopedCollection<AttendanceRecord>('attendance', classKey, !!uid && !student, retry);
   const attendance = student ? ownAttendance : classAttendance;
   const classes = useMemo(() => owner ? allClasses.data : Object.values(tree.data).flatMap(({ klass }) => klass ? [klass] : []), [owner, allClasses.data, tree.data]);
->>>>>>> origin/main
   const sesi = useMemo<Sesi[]>(() => {
     const codeById = new Map(codes.data.map((code) => [code.id, code.kode]));
     return classes.flatMap((klass) => {
@@ -368,28 +301,10 @@ export function usePracticumData(identity: Identity | null, retry: number) {
     [attendance.data],
   );
 
-<<<<<<< HEAD
-  const classLoading =
-    allClasses.loading ||
-    (student && directParticipants.loading) ||
-    (asprak && pengampu.loading);
-  const classError =
-    allClasses.error ??
-    (student ? directParticipants.error : null) ??
-    (asprak ? pengampu.error : null);
-
-  return {
-    classes: live(
-      classes,
-      classLoading || (watchKlassDoc && tree.loading),
-      classError ?? (watchKlassDoc ? tree.error : null),
-    ),
-=======
   const classLoading = allClasses.loading || (!owner && memberships.loading);
   const classError = allClasses.error ?? (!owner ? memberships.error : null);
   return {
     classes: live(classes, classLoading || (!owner && tree.loading), classError ?? (!owner ? tree.error : null)),
->>>>>>> origin/main
     participants,
     pengampu,
     tree,
