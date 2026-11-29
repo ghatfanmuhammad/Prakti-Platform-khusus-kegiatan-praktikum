@@ -71,3 +71,5 @@ export const notifikasiDendaDibuat = onDocumentCreated('denda/{dendaId}', async 
 export const notifikasiPembayaranBerubah = onDocumentUpdated('pembayaran/{orderId}', async (event) => {
   await notifikasiPembayaran(event.data?.before.data(), event.data?.after.data(), { read });
 });
+
+export { klasifikasiKehadiran, bebaskanDendaIzin } from './denda';
