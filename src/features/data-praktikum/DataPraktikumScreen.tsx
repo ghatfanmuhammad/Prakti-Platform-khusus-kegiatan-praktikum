@@ -283,7 +283,7 @@ function PracticumWorkspace({ role }: { role: Role }) {
   const header = (
     <View style={styles.header}>
       <View style={styles.row}>
-        {(staff
+        {(role === 'asprak' ? (['jadwal', 'sesi'] as const) : staff
           ? (['kelas', 'peserta', 'jadwal', 'sesi'] as const)
           : (['jadwal', 'sesi'] as const)
         ).map((value) => (
@@ -401,7 +401,7 @@ function PracticumWorkspace({ role }: { role: Role }) {
                 !classId && kind !== 'kelas'
                   ? assistant
                     ? (role === 'aslab' ? 'Buka tab Kelas untuk menambahkan kelas praktikum.' : 'Belum ada penugasan kelas. Hubungi Aslab untuk penugasan Asprak.')
-                    : 'Hubungi asisten untuk mendaftarkan akun Anda ke kelas.'
+                    : 'Hubungi Aslab untuk mendaftarkan akun Anda ke kelas.'
                   : assistant
                     ? `Gunakan tombol Tambah ${LABELS[kind].toLowerCase()} untuk memulai.`
                     : 'Data akan tampil setelah ditambahkan oleh Aslab.'
