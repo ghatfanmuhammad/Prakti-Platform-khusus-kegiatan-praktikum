@@ -17,6 +17,7 @@ export type AppStackParamList = {
   /** Peta laboratorium (SRS-015/016), semua peran. */
   Maps: undefined;
   /** Hanya Aslab: kelola Lab, lokasi, dan kebijakan presensi (SRS-020). */
+  Dashboard: undefined;
   KelolaLab: undefined;
   /** Hanya Aslab: bulk & single insert Lab per mata kuliah (SRS-021). */
   ImporLab: undefined;
