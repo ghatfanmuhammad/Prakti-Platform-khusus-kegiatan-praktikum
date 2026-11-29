@@ -49,11 +49,8 @@
           "locationWhenInUsePermission": "Izinkan PRAKTI memakai lokasimu untuk memastikan kamu berada di laboratorium saat presensi."
         }
       ],
-<<<<<<< HEAD
+      "expo-router",
       "expo-sharing"
-=======
-      "expo-router"
->>>>>>> origin/main
     ],
     "extra": {
       "eas": {

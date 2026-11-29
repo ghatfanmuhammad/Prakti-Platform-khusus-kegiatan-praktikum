@@ -14,7 +14,7 @@ export function useAuthSession() {
       if (!user) { keluar(); setReady(true); return; }
       stopProfile = onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
         if (auth.currentUser?.uid !== user.uid) return;
-        if (snapshot.exists()) {
+        if (snapshot.exists() && (snapshot.data().role === 'praktikan' || user.emailVerified)) {
           try { masuk(toCurrentUser({ ...snapshot.data(), uid: snapshot.id } as UserProfile)); }
           catch { keluar(); }
         } else keluar();

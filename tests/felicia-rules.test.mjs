@@ -39,7 +39,7 @@ function client(uid) {
     db,
     url.hostname,
     Number(url.port),
-    uid ? { mockUserToken: uid === 'owner' ? 'owner' : { sub: uid } } : {},
+    uid ? { mockUserToken: uid === 'owner' ? 'owner' : { sub: uid, email: `${uid}@example.test`, email_verified: true } } : {},
   );
   return db;
 }
@@ -74,6 +74,7 @@ before(async () => {
 
   const admin = client('owner');
   const seed = writeBatch(admin);
+  for (const [uid, role] of [['aslab1','aslab'], ['aslab2','aslab'], ['asprak1','asprak']]) seed.set(doc(admin, 'staf_terdaftar', `${uid}@example.test`), { role });
   seed.set(doc(admin, 'users/aslab1'), { role: 'aslab', name: 'Aslab 1' });
   seed.set(doc(admin, 'users/aslab2'), { role: 'aslab', name: 'Aslab 2' });
   seed.set(doc(admin, 'users/asprak1'), { role: 'asprak', name: 'Asprak 1' });
