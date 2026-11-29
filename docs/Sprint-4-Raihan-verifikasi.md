@@ -7,7 +7,7 @@ Base: origin/main b278e6d. PR #14 (3e78772), #16 (262afd5), #17 (b30d8b1), dan #
 | 019 | #19; base main | 13 unit auth/push, 7 Rules lulus | Whitelist, verifikasi kepemilikan email staf lama, mapping UID/pemilik/penugasan; pengiriman email nyata belum diuji |
 | 024 | #20; base #19 | 20 unit rekap/practicum/izin, 3 Rules lulus | Penugasan pengampu dari Aslab; klasifikasi server disediakan #21 |
 | 025 | #21; base #20 | 2 unit kebijakan, 5 emulator/Admin SDK service lulus; 6 assertion fixture Ghatfan + patch lokal lulus | Patch webhook pada branch Ghatfan belum diintegrasikan; status belum_dibayar vs istilah SRS belum_bayar perlu diseragamkan; konfirmasi WIB dan Lab lama memiliki kebijakan valid |
-| 026 | PR branch feature/sprint4-026-dashboard-aslab; base #21 | 4 unit dashboard, 2 Rules lulus | Pembayaran masih menunggu branch Ghatfan; dashboard memakai kontraknya dan tidak mengimplementasikan pembayaran |
+| 026 | #22; base #21 | 4 unit dashboard, 2 Rules lulus | Pembayaran masih menunggu branch Ghatfan; dashboard memakai kontraknya dan tidak mengimplementasikan pembayaran |
 
 ## Pemeriksaan wajib hasil gabungan
 
@@ -28,6 +28,10 @@ Suite gabungan pertama di emulator 1.19.8 menghasilkan 30/32: fixture pengampu l
 - QR/kode manual di dalam radius membuat attendance di emulator; di luar radius, sesi tertutup dan duplikat ditolak (suite regresi Sprint 3). Ini koordinat fixture, bukan pembuktian GPS fisik/anti-spoofing.
 - Batas tepat waktu, +1ms, trigger konkuren/berulang, nominal tetap dan urutan izin/attendance diuji memakai service transaksi server produksi dengan Admin SDK emulator. Keputusan izin tidak membuat attendance. Trigger Eventarc tidak dijalankan di cloud.
 - Perangkat Android/iOS, alur tautan email nyata/restart app pada perangkat, push/GPS fisik, Midtrans Sandbox/webhook E2E dan migrasi produksi belum dijalankan. Whitelist dan mapping migrasi harus ditinjau koordinator; belum ada migrasi produksi yang dilakukan.
+
+## Dependensi impor Felicia yang belum tersambung
+
+`ImporPraktikanScreen` dan `ImporAsprakScreen` pada main memanggil `ambilDaftarAkunPengguna()` yang melakukan listing seluruh `users`. Rules SRS-019 menolak listing profil global; Aslab hanya dapat lookup dokumen UID. Akibatnya pemilihan akun lewat kedua layar impor memerlukan resolver UID yang terotorisasi dari pekerjaan SRS-022/023. Rules tidak dilonggarkan dan tidak dibuat schema lookup baru dalam pekerjaan Raihan. Unit/rules SRS-024/025/026 memakai peserta/penugasan dengan UID yang diketahui di fixture lokal. Koordinasikan resolver dengan Felicia sebelum menguji integrasi impor end-to-end. Kontrak kelas/pengampu/participants dan dashboard read-only tetap diuji secara terpisah.
 
 ## File berubah per SRS
 
