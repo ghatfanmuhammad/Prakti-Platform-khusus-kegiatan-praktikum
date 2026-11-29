@@ -19,9 +19,9 @@ import { colors, radius, spacing, typography } from '../../theme';
 type Props = ScreenProps<'StatusIzin'>;
 
 const KETERANGAN: Record<PengajuanIzin['status'], string> = {
-  Menunggu: 'Menunggu pemeriksaan asisten.',
+  Menunggu: 'Menunggu pemeriksaan Asprak.',
   Disetujui: 'Izin diterima. Ketidakhadiran pada sesi ini tercatat sebagai izin.',
-  Ditolak: 'Izin ditolak. Hubungi asisten bila perlu klarifikasi.',
+  Ditolak: 'Izin ditolak. Hubungi Asprak bila perlu klarifikasi.',
 };
 
 function formatWaktu(ts: unknown): string | null {
@@ -37,39 +37,30 @@ function formatWaktu(ts: unknown): string | null {
 }
 
 /**
- * [SRS-011] Praktikan memantau keputusan asisten atas pengajuan izinnya secara real-time.
+ * [SRS-011] Praktikan memantau keputusan Asprak atas pengajuan izinnya secara real-time.
  * Form pengajuan izin sendiri adalah bagian SRS-010.
  */
 export function StatusIzinScreen({ navigation }: Props) {
   const praktikan = useCurrentPraktikan();
-  const [daftar, setDaftar] = useState<PengajuanIzin[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [dariCache, setDariCache] = useState(false);
+  const [result, setResult] = useState<{ key: string; daftar: PengajuanIzin[]; dariCache: boolean; error: string | null }>();
   const [percobaan, setPercobaan] = useState(0);
 
   const praktikanId = praktikan?.id;
 
+  const scope = `${praktikanId ?? ''}:${percobaan}`;
+  const current = result?.key === scope ? result : null;
+  const daftar = current?.daftar ?? [];
+  const loading = !!praktikanId && !current;
+  const error = current?.error ?? null;
+  const dariCache = current?.dariCache ?? false;
   useEffect(() => {
     if (!praktikanId) return;
-    setLoading(true);
-    setError(null);
-
-    const unsubscribe = subscribeIzinPraktikan(
-      praktikanId,
-      (hasil) => {
-        setDaftar(hasil.daftar);
-        setDariCache(hasil.dariCache);
-        setLoading(false);
-      },
-      (err) => {
-        console.warn('Gagal memuat status izin:', err);
-        setError(formatIzinError(err));
-        setLoading(false);
-      },
-    );
-    return () => unsubscribe();
-  }, [praktikanId, percobaan]);
+    let active = true;
+    const stop = subscribeIzinPraktikan(praktikanId,
+      ({ daftar, dariCache }) => { if (active) setResult({ key:scope,daftar,dariCache,error:null }); },
+      err => { if (active) setResult({ key:scope,daftar:[],dariCache:false,error:formatIzinError(err) }); });
+    return () => { active=false; stop(); };
+  }, [praktikanId, scope]);
 
   if (!praktikan) return null;
 
@@ -114,7 +105,7 @@ export function StatusIzinScreen({ navigation }: Props) {
         <EmptyState
           icon="document-text-outline"
           title="Belum Ada Pengajuan Izin"
-          description="Pengajuan izin yang kamu kirim beserta keputusan asisten akan muncul di sini."
+          description="Pengajuan izin yang kamu kirim beserta keputusan Asprak akan muncul di sini."
         />
       ) : (
         <FlatList

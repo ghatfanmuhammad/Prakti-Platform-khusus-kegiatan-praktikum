@@ -1,3 +1,4 @@
+import { DashboardScreen } from '../screens/aslab/DashboardScreen';
 import { KelolaLabScreen } from '../screens/aslab/KelolaLabScreen';
 import { ImporLabScreen } from '../screens/aslab/ImporLabScreen';
 import { ImporPraktikanScreen } from '../screens/aslab/ImporPraktikanScreen';
@@ -32,6 +33,7 @@ export function RoleScreen({ home = false }: { home?: boolean }) {
   switch (screen) {
     case 'index': return currentUser.role === 'aslab' ? <AslabHomeScreen navigation={navigation} route={{ params: undefined }} /> : currentUser.role === 'asprak'
       ? <AsistenHomeScreen navigation={navigation} route={{ params: undefined }} /> : <PraktikanHomeScreen navigation={navigation} route={{ params: undefined }} />;
+    case 'dashboard': return <DashboardScreen navigation={navigation} route={{ params: undefined }} />;
     case 'kelola-lab': return <KelolaLabScreen navigation={navigation} />;
     case 'impor-lab': return <ImporLabScreen navigation={navigation} />;
     case 'impor-praktikan': return <ImporPraktikanScreen navigation={navigation} route={{ params: undefined }} />;
