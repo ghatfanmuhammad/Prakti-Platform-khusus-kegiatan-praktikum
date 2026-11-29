@@ -16,7 +16,7 @@ import { saveAttendance } from '../features/data-praktikum/attendance';
 import { usePracticumData } from '../features/data-praktikum/hooks';
 import { changeSessionStatus } from '../features/data-praktikum/repository';
 import type { LokasiValid } from '../features/presensi/lokasi';
-import type { Asisten, Aslab, CurrentUser, Praktikan, Presensi, Sesi } from '../types';
+import type { Asisten, CurrentUser, Praktikan, Presensi, Sesi } from '../types';
 import { evaluateCheckIn, type CheckInResult } from '../utils/attendanceRules';
 import { buatKodeSesi } from '../utils/code';
 import { cariSesi } from '../utils/selectors';

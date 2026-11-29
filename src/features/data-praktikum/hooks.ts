@@ -18,7 +18,6 @@ import { errorMessage } from './errors';
 import type {
   Identity,
   Participant,
-  Pengampu,
   PracticumClass,
   PracticumSession,
   Schedule,
@@ -215,7 +214,7 @@ function useClassRecords(
 type CodeRecord = { id: string; kode: string };
 type AttendanceRecord = { id: string; sesiId: string; praktikanId: string; waktuHadir: Timestamp; statusWaktu?: import('../../types').StatusWaktu; menitTerlambat?: number };
 
-function useScopedCollection<T extends { id: string }>(name: string, key: string, enabled: boolean, retry: number): LiveData<T[]> {
+export function useScopedCollection<T extends { id: string }>(name: string, key: string, enabled: boolean, retry: number): LiveData<T[]> {
   const [result, setResult] = useState<{ key: string; retry: number; state: LiveData<T[]> }>();
   useEffect(() => {
     if (!enabled || !key) return;

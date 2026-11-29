@@ -9,9 +9,10 @@ import type { Role } from '../types';
 import type { IconName } from '../components/icons';
 
 const PERAN: { role: Role; title: string; desc: string; icon: IconName }[] = [
+  { role: 'aslab', title: 'Masuk sebagai Aslab', desc: 'Kelola Lab dan pantau dashboard', icon: 'business-outline' },
   {
     role: 'asprak',
-    title: 'Masuk sebagai Asisten',
+    title: 'Masuk sebagai Asprak',
     desc: 'Buka sesi, pantau kehadiran, tutup sesi',
     icon: 'school-outline',
   },

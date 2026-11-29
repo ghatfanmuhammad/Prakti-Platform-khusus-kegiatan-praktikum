@@ -57,10 +57,7 @@ export function AjukanIzinScreen({ navigation }: Props) {
   const { sesi, presensi, practicum, retryPracticum } = usePrakti();
   const toast = useToast();
 
-  const [izinSaya, setIzinSaya] = useState<PengajuanIzin[]>([]);
-  const [izinLoading, setIzinLoading] = useState(true);
-  const [izinError, setIzinError] = useState<string | null>(null);
-  const [offline, setOffline] = useState(false);
+  const [result, setResult] = useState<{ key: string; daftar: PengajuanIzin[]; dariCache: boolean; error: string | null }>();
   const [percobaan, setPercobaan] = useState(0);
 
   const [sesiId, setSesiId] = useState<string | null>(null);
@@ -73,25 +70,20 @@ export function AjukanIzinScreen({ navigation }: Props) {
 
   const praktikanId = praktikan?.id;
 
-  // Izin milik praktikan didengarkan real-time untuk mencegah pengajuan ganda per sesi.
+  const scope = `${praktikanId ?? ''}:${percobaan}`;
+  const current = result?.key === scope ? result : null;
+  const izinSaya = useMemo(() => current?.daftar ?? [], [current]);
+  const izinLoading = !!praktikanId && !current;
+  const izinError = current?.error ?? null;
+  const offline = current?.dariCache ?? false;
   useEffect(() => {
     if (!praktikanId) return;
-    setIzinLoading(true);
-    setIzinError(null);
-    return subscribeIzinPraktikan(
-      praktikanId,
-      (hasil) => {
-        setIzinSaya(hasil.daftar);
-        setOffline(hasil.dariCache);
-        setIzinError(null);
-        setIzinLoading(false);
-      },
-      (err) => {
-        setIzinError(formatIzinError(err));
-        setIzinLoading(false);
-      },
-    );
-  }, [praktikanId, percobaan]);
+    let active = true;
+    const stop = subscribeIzinPraktikan(praktikanId,
+      ({ daftar, dariCache }) => { if (active) setResult({ key:scope,daftar,dariCache,error:null }); },
+      err => { if (active) setResult({ key:scope,daftar:[],dariCache:false,error:formatIzinError(err) }); });
+    return () => { active=false; stop(); };
+  }, [praktikanId,scope]);
 
   const pilihan = useMemo(
     () => (praktikanId ? daftarPilihanSesiIzin(sesi, presensi, izinSaya, praktikanId) : []),
