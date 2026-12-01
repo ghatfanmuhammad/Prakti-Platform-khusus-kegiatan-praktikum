@@ -20,7 +20,6 @@ export interface PracticumClass extends RecordBase {
   /** Nama Lab / kelompok praktikum (SRS-020). */
   namaLab?: string;
   /** UID Aslab pemilik Lab (SRS-020). */
-  aslabUid?: string;
   /** ID ruang fisik di koleksi `laboratories` (SRS-020). */
   labId?: string;
   /** Batas toleransi keterlambatan dalam menit, 0–120 (SRS-020). */

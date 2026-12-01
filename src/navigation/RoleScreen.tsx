@@ -1,3 +1,7 @@
+import { KelolaLabScreen } from '../screens/aslab/KelolaLabScreen';
+import { ImporLabScreen } from '../screens/aslab/ImporLabScreen';
+import { ImporPraktikanScreen } from '../screens/aslab/ImporPraktikanScreen';
+import { ImporAsprakScreen } from '../screens/aslab/ImporAsprakScreen';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { usePrakti } from '../context/PraktiContext';
 import { canOpenRoute } from '../features/auth/roles';
@@ -24,8 +28,12 @@ export function RoleScreen({ home = false }: { home?: boolean }) {
   const screen = home ? 'index' : parameter ?? 'index';
   if (!currentUser || role !== currentUser.role || !canOpenRoute(currentUser.role, screen)) return <Redirect href="/" />;
   switch (screen) {
-    case 'index': return currentUser.role === 'aslab' ? <AslabHomeScreen /> : currentUser.role === 'asprak'
+    case 'index': return currentUser.role === 'aslab' ? <AslabHomeScreen navigation={navigation} route={{ params: undefined }} /> : currentUser.role === 'asprak'
       ? <AsistenHomeScreen navigation={navigation} route={{ params: undefined }} /> : <PraktikanHomeScreen navigation={navigation} route={{ params: undefined }} />;
+    case 'kelola-lab': return <KelolaLabScreen navigation={navigation} />;
+    case 'impor-lab': return <ImporLabScreen navigation={navigation} />;
+    case 'impor-praktikan': return <ImporPraktikanScreen navigation={navigation} route={{ params: undefined }} />;
+    case 'impor-asprak': return <ImporAsprakScreen navigation={navigation} route={{ params: undefined }} />;
     case 'profile': return <ProfileScreen />;
     case 'data': return <DataPraktikumScreen onBack={navigation.goBack} />;
     case 'jadwal': return <ScheduleScreen navigation={navigation} route={{ params: undefined }} />;

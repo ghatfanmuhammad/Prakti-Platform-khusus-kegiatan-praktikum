@@ -2,16 +2,13 @@ import {
   collection,
   doc,
   getDocs,
+  getDoc,
   onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
-<<<<<<< HEAD
   where,
   type DocumentData,
-  type DocumentReference,
-=======
->>>>>>> origin/main
   type DocumentSnapshot,
   type Transaction,
 } from 'firebase/firestore';
@@ -40,13 +37,6 @@ function context() {
   if (!user) throw new Error('Silakan masuk kembali sebelum mengubah data.');
   return { db, user };
 }
-<<<<<<< HEAD
-
-async function requireAslab(tx: Transaction, ref: DocumentReference) {
-  const profile = await tx.get(ref);
-  if (profile.data()?.role !== 'aslab') {
-    throw new Error('Hanya Aslab yang dapat mengelola data praktikum.');
-=======
 async function requireAccess(tx: Transaction, uid: string, classId: string | null, ownerOnly: boolean) {
   const profile = await tx.get(doc(db, 'users', uid));
   const role = profile.data()?.role;
@@ -61,17 +51,9 @@ async function requireAccess(tx: Transaction, uid: string, classId: string | nul
     const assignment = await tx.get(doc(db, 'pengampu', `${classId}~${uid}`));
     if (role !== 'asprak' || assignment.data()?.classId !== classId || assignment.data()?.uid !== uid)
       throw new Error('Hanya Asprak yang ditugaskan pada kelas ini yang dapat mengelola kegiatan.');
->>>>>>> origin/main
   }
 }
 
-async function requireSessionManager(tx: Transaction, ref: DocumentReference) {
-  const profile = await tx.get(ref);
-  const role = profile.data()?.role;
-  if (role !== 'asprak' && role !== 'asisten' && role !== 'aslab') {
-    throw new Error('Hanya Asprak atau Aslab yang dapat mengubah status sesi.');
-  }
-}
 
 function counter(kind: Exclude<Kind, 'kelas'>) {
   return (
@@ -123,11 +105,7 @@ export async function saveRecord(
         : {}),
     };
     await runTransaction(db, async (tx) => {
-<<<<<<< HEAD
-      await requireAslab(tx, doc(db, 'users', user.uid));
-=======
       await requireAccess(tx, user.uid, recordId, true);
->>>>>>> origin/main
       const existing = await tx.get(ref);
       if (recordId && !existing.exists())
         throw new Error('Kelas sudah dihapus. Muat ulang daftar.');
@@ -136,11 +114,7 @@ export async function saveRecord(
       if (recordId) tx.update(ref, { ...classPayload, updatedAt: now });
       else
         tx.set(ref, {
-<<<<<<< HEAD
-          ...classPayload,
-=======
           ...values,
->>>>>>> origin/main
           aslabUid: user.uid,
           participantCount: 0,
           scheduleCount: 0,
@@ -160,11 +134,7 @@ export async function saveRecord(
       : doc(collection(parent, kind === 'jadwal' ? 'schedules' : 'sessions')).id);
   const ref = targetRef(kind, classId, id);
   await runTransaction(db, async (tx) => {
-<<<<<<< HEAD
-    await requireAslab(tx, doc(db, 'users', user.uid));
-=======
     await requireAccess(tx, user.uid, classId, kind === 'peserta');
->>>>>>> origin/main
     const classSnapshot = await tx.get(parent);
     const current = await tx.get(ref);
     if (!classSnapshot.exists()) throw new Error('Kelas sudah dihapus. Muat ulang daftar.');
@@ -255,11 +225,7 @@ export async function deleteRecord(kind: Kind, classId: string | null, id: strin
     throw new Error('Data tidak valid. Muat ulang daftar.');
   const ref = kind === 'kelas' ? doc(db, 'classes', id) : targetRef(kind, classId!, id);
   await runTransaction(db, async (tx) => {
-<<<<<<< HEAD
-    await requireAslab(tx, doc(db, 'users', user.uid));
-=======
     await requireAccess(tx, user.uid, kind === 'kelas' ? id : classId, kind === 'kelas' || kind === 'peserta');
->>>>>>> origin/main
     const current = await tx.get(ref);
     if (!current.exists()) throw new Error('Data sudah dihapus. Muat ulang daftar.');
     if (kind === 'kelas') {
@@ -318,11 +284,7 @@ export async function changeSessionStatus(
   const codeRef = doc(db, 'sessionCodes', `${classId}~${sessionId}`);
   const kode = buatKodeSesi();
   await runTransaction(db, async (tx) => {
-<<<<<<< HEAD
-    await requireSessionManager(tx, doc(db, 'users', user.uid));
-=======
     await requireAccess(tx, user.uid, classId, false);
->>>>>>> origin/main
     const current = await tx.get(ref);
     if (!current.exists()) throw new Error('Sesi sudah dihapus.');
     const session = current.data() as PracticumSession;
@@ -388,7 +350,7 @@ export async function pindahPraktikan({
   const historyRef = doc(collection(db, 'riwayatPindah'));
 
   await runTransaction(db, async (tx) => {
-    await requireAslab(tx, doc(db, 'users', user.uid));
+    await requireAccess(tx, user.uid, dariClassId, true);
 
     const [accountSnap, fromClassSnap, toClassSnap, oldSnap, newSnap] = await Promise.all([
       tx.get(accountRef),
