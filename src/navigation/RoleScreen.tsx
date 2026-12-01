@@ -14,6 +14,8 @@ import { PresensiScreen } from '../screens/praktikan/PresensiScreen';
 import { HistoryScreen } from '../screens/praktikan/HistoryScreen';
 import { StatusIzinScreen } from '../screens/praktikan/StatusIzinScreen';
 import { AjukanIzinScreen } from '../screens/praktikan/AjukanIzinScreen';
+import { RiwayatPembayaranScreen } from '../screens/praktikan/RiwayatPembayaranScreen';
+import { TagihanScreen } from '../screens/praktikan/TagihanScreen';
 import { MapsScreen } from '../screens/shared/MapsScreen';
 import { ProfileScreen } from '../screens/shared/ProfileScreen';
 import { ScheduleScreen } from '../screens/shared/ScheduleScreen';
@@ -45,6 +47,8 @@ export function RoleScreen({ home = false }: { home?: boolean }) {
     case 'riwayat': return <HistoryScreen navigation={navigation} route={{ params: undefined }} />;
     case 'status-izin': return <StatusIzinScreen navigation={navigation} route={{ params: undefined }} />;
     case 'ajukan-izin': return <AjukanIzinScreen navigation={navigation} route={{ params: undefined }} />;
+    case 'tagihan': return <TagihanScreen navigation={navigation} route={{ params: undefined }} />;
+    case 'riwayat-pembayaran': return <RiwayatPembayaranScreen navigation={navigation} route={{ params: undefined }} />;
     default: return <Redirect href="/" />;
   }
 }

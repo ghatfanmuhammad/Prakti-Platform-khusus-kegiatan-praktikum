@@ -4,7 +4,31 @@ import { kirimSesiDibuka, kirimKeputusanIzin, kirimJadwalBerubah, kirimSesiDijad
 import type { FormValues, Kind, PracticumRecord, PracticumSession, Schedule } from '../data-praktikum/models';
 import { changeSessionStatus, saveRecord } from '../data-praktikum/repository';
 import { validateForm } from '../data-praktikum/validation';
-import { jadwalBerubah, sesiDijadwalUlang, type HasilKirim } from './pesan';
+import { jadwalBerubah, sesiDijadwalUlang, type DataNotifikasi, type HasilKirim } from './pesan';
+
+/** Layar praktikan di Expo Router (/praktikan/[screen]), lihat ROUTES di features/auth/roles.ts. */
+export type RuteNotifikasi = { screen: 'presensi'; sesiId: string } | { screen: 'jadwal' | 'status-izin' | 'tagihan' | 'riwayat-pembayaran' };
+
+/** Layar yang dibuka saat notifikasi diketuk; null bila data notifikasi tidak dikenal. */
+export function ruteNotifikasi(data: Partial<DataNotifikasi> | undefined | null): RuteNotifikasi | null {
+  switch (data?.jenis) {
+    case 'sesi_dibuka':
+      return typeof data.sesiId === 'string' ? { screen: 'presensi', sesiId: data.sesiId } : null;
+    case 'jadwal_berubah':
+      return { screen: 'jadwal' };
+    case 'keputusan_izin':
+      return { screen: 'status-izin' };
+    // [SRS-029] Tagihan baru, gagal, atau tertunda perlu tindakan di layar Tagihan.
+    case 'denda_baru':
+    case 'pembayaran_gagal':
+    case 'pembayaran_tertunda':
+      return { screen: 'tagihan' };
+    case 'pembayaran_berhasil':
+      return { screen: 'riwayat-pembayaran' };
+    default:
+      return null;
+  }
+}
 
 // Commit first: failed writes must never send a notification.
 export async function bukaSesiDenganNotifikasi(sesi: Sesi, topik: string | null) {

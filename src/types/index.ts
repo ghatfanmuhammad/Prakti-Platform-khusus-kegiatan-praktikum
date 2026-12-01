@@ -50,7 +50,11 @@ export interface Sesi {
   kode: string | null;
 }
 
+export type StatusWaktu = 'tepat_waktu' | 'terlambat';
+
 export interface Presensi {
+  statusWaktu?: StatusWaktu;
+  menitTerlambat?: number;
   sesiId: string;
   praktikanId: string;
   /** Waktu kehadiran dalam format ISO 8601. */
