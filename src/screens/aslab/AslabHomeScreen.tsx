@@ -34,6 +34,7 @@ export function AslabHomeScreen({ navigation }: Props) {
         />
 
         <MenuGrid
+          maksKolom={3}
           items={[
             { key: 'dashboard', label: 'Dashboard', icon: 'stats-chart-outline', onPress: () => navigation.navigate('Dashboard') },
             {
