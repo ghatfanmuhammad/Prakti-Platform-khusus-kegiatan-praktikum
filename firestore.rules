@@ -255,8 +255,7 @@ service cloud.firestore {
       let d = request.resource.data;
       let before = resource.data;
       let diff = d.diff(before).affectedKeys();
-      return before.asistenId == request.auth.uid
-        && ((before.status == 'belum_dibuka' && d.status == 'dibuka'
+      return ((before.status == 'belum_dibuka' && d.status == 'dibuka'
             && diff.hasOnly(['status', 'topik', 'updatedAt'])
             && getAfter(kodePath(kelas, sesi)).data.classId == kelas)
           || (before.status == 'dibuka' && d.status == 'ditutup'
@@ -385,11 +384,9 @@ service cloud.firestore {
         && id == request.resource.data.classId + '~' + request.resource.data.sesiId
         && request.resource.data.kode is string && request.resource.data.kode.matches('^[0-9]{4}$')
         && get(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.status == 'belum_dibuka'
-        && getAfter(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.status == 'dibuka'
-        && getAfter(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.asistenId == request.auth.uid;
+        && getAfter(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.status == 'dibuka';
       allow delete: if mengampu(resource.data.classId)
-        && getAfter(sesiPath(resource.data.classId, resource.data.sesiId)).data.status == 'ditutup'
-        && getAfter(sesiPath(resource.data.classId, resource.data.sesiId)).data.asistenId == request.auth.uid;
+        && getAfter(sesiPath(resource.data.classId, resource.data.sesiId)).data.status == 'ditutup';
     }
 
     // Coordinates are written atomically with the public attendance summary.
@@ -482,6 +479,22 @@ service cloud.firestore {
         && (!('aslabUid' in resource.data) || request.resource.data.aslabUid == resource.data.aslabUid);
       allow delete: if isAslab()
         && (!('aslabUid' in resource.data) || resource.data.aslabUid == request.auth.uid);
+    }
+
+    // ---------- denda/{dendaId}: tagihan keterlambatan (SRS-025, dibaca SRS-027) ----------
+    // Dibuat dan diubah hanya oleh Cloud Functions (Admin SDK). Praktikan hanya melihat miliknya.
+    match /denda/{dendaId} {
+      // Aslab pemilik kelas dan Asprak pengampu boleh memantau; sama dengan rules SRS-025.
+      allow get, list: if stafKelas(resource.data.classId)
+        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ---------- pembayaran/{orderId}: transaksi Midtrans (SRS-027/028) ----------
+    // Status hanya ditulis server setelah notifikasi Midtrans terverifikasi; aplikasi tidak bisa menulis.
+    match /pembayaran/{orderId} {
+      allow get, list: if isPraktikan() && resource.data.praktikanId == request.auth.uid;
+      allow write: if false;
     }
 
     // ---------- izin/{izinId}: pengajuan izin (SRS-010) & pemeriksaan (SRS-011) ----------

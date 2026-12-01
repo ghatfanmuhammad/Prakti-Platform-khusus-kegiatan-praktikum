@@ -19,6 +19,7 @@ import { AppState, Platform } from 'react-native';
 
 import { usePrakti } from '../../context/PraktiContext';
 import { router, useRootNavigationState } from 'expo-router';
+import { ruteNotifikasi } from './aksi';
 import { lepasRegistrasi, sinkronkanPerangkat } from './sinkronisasiPush';
 import type { DataNotifikasi } from './pesan';
 import { aturTampilanNotifikasi, type StatusPush } from './registrasiPush';
@@ -128,14 +129,8 @@ function useBukaLayarDariNotifikasi(uid: string | null) {
       return () => clearTimeout(timer);
     }
     ditangani.current = id;
-    const data = respons.notification.request.content.data as Partial<DataNotifikasi> | undefined;
-    if (data?.jenis === 'sesi_dibuka' && typeof data.sesiId === 'string') {
-      router.push({ pathname: '/[role]/[screen]', params: { role: 'praktikan', screen: 'presensi', sesiId: data.sesiId } });
-    } else if (data?.jenis === 'jadwal_berubah') {
-      router.push('/praktikan/jadwal');
-    } else if (data?.jenis === 'keputusan_izin') {
-      router.push('/praktikan/status-izin');
-    }
+    const rute = ruteNotifikasi(respons.notification.request.content.data as Partial<DataNotifikasi> | undefined);
+    if (rute) router.push({ pathname: '/[role]/[screen]', params: { role: 'praktikan', ...rute } });
   }, [uid, respons, percobaan, rootNavigation?.key]);
 }
 

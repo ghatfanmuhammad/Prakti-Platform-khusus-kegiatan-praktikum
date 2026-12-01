@@ -8,6 +8,7 @@ const routes: Record<keyof AppStackParamList, string> = {
   Tabs: 'index', Schedule: 'jadwal', SessionDetail: 'sesi', Recap: 'rekap', PemeriksaanIzin: 'izin',
   ImporLab: 'impor-lab', ImporPraktikan: 'impor-praktikan', ImporAsprak: 'impor-asprak',
   Maps: 'maps', KelolaLab: 'kelola-lab', Presensi: 'presensi', History: 'riwayat', StatusIzin: 'status-izin', AjukanIzin: 'ajukan-izin',
+  Tagihan: 'tagihan', RiwayatPembayaran: 'riwayat-pembayaran',
 };
 export function useAppNavigation(): AppNavigation {
   const { currentUser } = usePrakti();

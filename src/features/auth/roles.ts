@@ -7,6 +7,6 @@ export const userUid = (user: CurrentUser) => user.role === 'praktikan' ? user.p
 export const ROUTES: Record<Role, readonly string[]> = {
   aslab: ['kelola-lab', 'impor-lab', 'impor-praktikan', 'impor-asprak', 'index', 'profile', 'data', 'maps', 'rekap'],
   asprak: ['index', 'profile', 'data', 'maps', 'jadwal', 'sesi', 'rekap', 'izin'],
-  praktikan: ['index', 'profile', 'data', 'maps', 'jadwal', 'sesi', 'presensi', 'riwayat', 'status-izin', 'ajukan-izin'],
+  praktikan: ['index', 'profile', 'data', 'maps', 'jadwal', 'sesi', 'presensi', 'riwayat', 'status-izin', 'ajukan-izin', 'tagihan', 'riwayat-pembayaran'],
 };
 export const canOpenRoute = (role: Role, route: string) => ROUTES[role].includes(route);
