@@ -29,7 +29,7 @@ export function AslabHomeScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileCard
           nama={aslab.nama}
-          highlight="Aslab"
+          highlight="Asisten Lab"
           detail={`${labs.data.length} Lab dikelola`}
         />
 
