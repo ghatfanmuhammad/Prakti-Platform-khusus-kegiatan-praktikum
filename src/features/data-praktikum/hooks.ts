@@ -213,7 +213,7 @@ function useClassRecords(
 }
 
 type CodeRecord = { id: string; kode: string };
-type AttendanceRecord = { id: string; sesiId: string; praktikanId: string; waktuHadir: Timestamp };
+type AttendanceRecord = { id: string; sesiId: string; praktikanId: string; waktuHadir: Timestamp; statusWaktu?: import('../../types').StatusWaktu; menitTerlambat?: number };
 
 function useScopedCollection<T extends { id: string }>(name: string, key: string, enabled: boolean, retry: number): LiveData<T[]> {
   const [result, setResult] = useState<{ key: string; retry: number; state: LiveData<T[]> }>();
@@ -296,8 +296,8 @@ export function usePracticumData(identity: Identity | null, retry: number) {
   }, [classes, codes.data, tree.data]);
 
   const presensi = useMemo<Presensi[]>(
-    () => attendance.data.map(({ sesiId, praktikanId, waktuHadir }) =>
-      ({ sesiId, praktikanId, waktuHadir: waktuHadir.toDate().toISOString() })),
+    () => attendance.data.map(({ sesiId, praktikanId, waktuHadir, statusWaktu, menitTerlambat }) =>
+      ({ sesiId, praktikanId, waktuHadir: waktuHadir.toDate().toISOString(), statusWaktu, menitTerlambat })),
     [attendance.data],
   );
 

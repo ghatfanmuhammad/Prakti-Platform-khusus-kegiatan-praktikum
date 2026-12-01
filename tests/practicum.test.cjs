@@ -224,8 +224,9 @@ test('opened sessions retain history and closed sessions are terminal', async ()
   const scheduleId = await makeSchedule(classId);
   const sessionId = await makeSession(classId, scheduleId);
   const codePath = `sessionCodes/${classId}~${sessionId}`;
+  documents.delete(`pengampu/${classId}~another`);
   user = { uid: 'another' };
-  await assert.rejects(repository.changeSessionStatus(classId, sessionId, 'dibuka'), /diampu asisten lain/);
+  await assert.rejects(repository.changeSessionStatus(classId, sessionId, 'dibuka'), /ditugaskan/);
   user = { uid: 'operator' };
   await repository.changeSessionStatus(classId, sessionId, 'dibuka', 'Topik uji');
   assert.equal(documents.get(codePath).kode, '4829');
