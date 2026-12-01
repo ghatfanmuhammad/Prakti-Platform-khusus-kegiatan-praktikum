@@ -34,6 +34,7 @@ export function AsistenHomeScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileCard nama={asisten.nama} highlight="Asprak" detail="Laboratorium Komputer" />
         <MenuGrid
+          maksKolom={3}
           items={[
             { key: 'jadwal', label: 'Jadwal', icon: 'calendar-outline', onPress: () => navigation.navigate('Schedule') },
             { key: 'rekap', label: 'Rekap', icon: 'list-outline', onPress: () => navigation.navigate('Recap') },

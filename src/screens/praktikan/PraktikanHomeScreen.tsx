@@ -43,6 +43,7 @@ export function PraktikanHomeScreen({ navigation }: Props) {
           detail="Praktikan"
         />
         <MenuGrid
+          maksKolom={3}
           items={[
             { key: 'jadwal', label: 'Jadwal', icon: 'calendar-outline', onPress: () => navigation.navigate('Schedule') },
             { key: 'presensi', label: 'Presensi', icon: 'qr-code-outline', onPress: mulai },

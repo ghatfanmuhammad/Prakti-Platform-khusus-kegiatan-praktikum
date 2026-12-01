@@ -16,6 +16,8 @@ export const colors = {
   textOnNavyMuted: '#C9CFEA',
 
   accent: '#FFC400',
+  /** Kuning lembut untuk aksen di dalam ikon menu dua warna. */
+  accentSoft: '#F4CF5D',
   accentText: '#8A5A00',
 
   success: '#2E9E5B',
