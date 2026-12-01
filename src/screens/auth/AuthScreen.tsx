@@ -26,11 +26,13 @@ import {
   resendStaffVerification,
   formatAuthError,
   loginUser,
+  logoutUser,
   registerUser,
   sendPasswordReset,
   toCurrentUser,
   type UserRole,
 } from '../../services/authService';
+import { auth } from '../../services/firebase';
 import { colors, radius, spacing, typography } from '../../theme';
 
 interface Props {
@@ -244,6 +246,15 @@ export function AuthScreen({ onBypassDemo }: Props) {
                 catch (err: any) { setErrorMessage(formatAuthError(err?.code)); }
                 finally { setLoading(false); }
               }}><Text style={styles.linkText}>Kirim ulang email verifikasi</Text></Pressable>
+              <Pressable disabled={loading} style={styles.linkBtn} onPress={async () => {
+                setLoading(true);
+                try { await logoutUser(); setVerification(false); setNotice(''); setErrorMessage(null); }
+                finally { setLoading(false); }
+              }}>
+                <Text style={styles.linkText}>
+                  Bukan akun {auth.currentUser?.email ?? 'ini'}? Keluar
+                </Text>
+              </Pressable>
             </View>
           )}
 
