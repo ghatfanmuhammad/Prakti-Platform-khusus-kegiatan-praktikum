@@ -1,8 +1,8 @@
 import type { TextStyle } from 'react-native';
 
 export const typography = {
-  headerTitle: { fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: 1.5 },
-  headerSubtitle: { fontSize: 12, lineHeight: 16 },
+  headerTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  headerSubtitle: { fontSize: 13, lineHeight: 17, fontWeight: '400' },
   title: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
   subtitle: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
   body: { fontSize: 13, lineHeight: 18 },

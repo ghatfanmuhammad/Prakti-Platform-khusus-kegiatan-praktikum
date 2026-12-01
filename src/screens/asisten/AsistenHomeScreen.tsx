@@ -4,6 +4,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { Card } from '../../components/Card';
 import { DateChip } from '../../components/DateChip';
 import { EmptyState } from '../../components/EmptyState';
+import { IconButton } from '../../components/IconButton';
 import { InfoRow } from '../../components/InfoRow';
 import { MenuGrid } from '../../components/MenuGrid';
 import { NextSessionRow } from '../../components/NextSessionRow';
@@ -30,7 +31,10 @@ export function AsistenHomeScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <AppHeader subtitle="Beranda Asprak" />
+      <AppHeader
+        subtitle="Beranda"
+        right={<IconButton icon="notifications-outline" label="Notifikasi" size={24} onPress={() => navigation.navigate('Tabs', { screen: 'Profil' })} />}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileCard nama={asisten.nama} highlight="Asprak" detail="Laboratorium Komputer" />
         <MenuGrid

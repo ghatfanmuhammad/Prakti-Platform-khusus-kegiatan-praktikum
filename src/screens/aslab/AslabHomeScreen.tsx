@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
+import { IconButton } from '../../components/IconButton';
 import { MenuGrid } from '../../components/MenuGrid';
 import { ProfileCard } from '../../components/ProfileCard';
 import { useCurrentAslab, usePrakti } from '../../context/PraktiContext';
@@ -21,7 +22,10 @@ export function AslabHomeScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <AppHeader subtitle="Beranda Aslab" />
+      <AppHeader
+        subtitle="Beranda"
+        right={<IconButton icon="notifications-outline" label="Notifikasi" size={24} onPress={() => navigation.navigate('Tabs', { screen: 'Profil' })} />}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileCard
           nama={aslab.nama}
