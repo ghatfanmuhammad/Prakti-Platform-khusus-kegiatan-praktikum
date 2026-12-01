@@ -46,7 +46,7 @@ export function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>) {
       <EmptyState icon="business-outline" title="Belum ada Lab" description="Dashboard menampilkan data Firebase Lab milik Anda. Tambahkan Lab melalui Kelola Lab." /> :
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.stats}><Card style={styles.stat}><Text style={styles.number}>{ringkas.jumlahLab}</Text><Text style={styles.meta}>Lab saya</Text></Card>
-          <Card style={styles.stat}><Text style={styles.number}>{ringkas.jumlahPraktikan}</Text><Text style={styles.meta}>Praktikan unik</Text></Card></View>
+          <Card style={styles.stat}><Text style={styles.number}>{ringkas.jumlahPraktikan}</Text><Text style={styles.meta}>Total praktikan</Text></Card></View>
         <Text style={styles.title}>Status dan jadwal Lab</Text>
         {ringkas.labs.map(lab=><Card key={lab.id} style={styles.card}>
           <Text style={styles.title}>{lab.namaLab ?? lab.kode} · {lab.namaPraktikum}</Text>
