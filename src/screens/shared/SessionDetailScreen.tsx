@@ -1,4 +1,3 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '../../components/AppHeader';
@@ -10,12 +9,12 @@ import { usePrakti } from '../../context/PraktiContext';
 import { AsistenSessionPanel } from '../../features/asisten/AsistenSessionPanel';
 import { PraktikanSessionPanel } from '../../features/praktikan/PraktikanSessionPanel';
 import { PracticumLoading } from '../../features/data-praktikum/PracticumLoading';
-import type { AppStackParamList } from '../../navigation/types';
+import type { ScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 import { formatTanggal } from '../../utils/date';
 import { cariSesi } from '../../utils/selectors';
 
-type Props = NativeStackScreenProps<AppStackParamList, 'SessionDetail'>;
+type Props = ScreenProps<'SessionDetail'>;
 
 export function SessionDetailScreen({ navigation, route }: Props) {
   const { currentUser, sesi: daftar, asistenList, practicum, retryPracticum } = usePrakti();
@@ -36,7 +35,7 @@ export function SessionDetailScreen({ navigation, route }: Props) {
 
   const asisten = asistenList.find((a) => a.id === sesi.asistenId);
   // Asisten hanya mengendalikan sesinya sendiri; sesi asisten lain bersifat baca saja.
-  const milikSendiri = currentUser.role === 'asisten' && currentUser.asisten.id === sesi.asistenId;
+  const milikSendiri = currentUser.role === 'asprak' && (practicum ? practicum.classes.data.some((c) => c.id === sesi.classId) : currentUser.asisten.id === sesi.asistenId);
 
   return (
     <View style={styles.root}>
@@ -54,7 +53,7 @@ export function SessionDetailScreen({ navigation, route }: Props) {
             <InfoRow icon="calendar-outline" text={formatTanggal(sesi.tanggal)} />
             <InfoRow icon="time-outline" text={`${sesi.mulai} - ${sesi.selesai}`} />
             <InfoRow icon="location-outline" text={sesi.ruang} />
-            {asisten ? <InfoRow icon="person-outline" text={`Asisten: ${asisten.nama}`} /> : null}
+            {asisten ? <InfoRow icon="person-outline" text={`Asprak: ${asisten.nama}`} /> : null}
             {sesi.modul ? <InfoRow icon="book-outline" text={`Modul: ${sesi.modul}`} /> : null}
             {sesi.keterangan ? <Text style={styles.readonly}>{sesi.keterangan}</Text> : null}
             {sesi.topik ? <InfoRow icon="book-outline" text={`Topik: ${sesi.topik}`} /> : null}
@@ -66,7 +65,7 @@ export function SessionDetailScreen({ navigation, route }: Props) {
           ) : milikSendiri ? (
             <AsistenSessionPanel sesi={sesi} />
           ) : (
-            <Text style={styles.readonly}>Sesi ini diampu asisten lain, kamu hanya bisa melihatnya.</Text>
+            <Text style={styles.readonly}>Anda tidak ditugaskan untuk mengelola sesi ini.</Text>
           )}
         </Card>
       </ScrollView>

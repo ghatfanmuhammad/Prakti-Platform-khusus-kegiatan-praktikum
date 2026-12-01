@@ -22,7 +22,7 @@ export const kirimNotifikasi = onCall(async (request) => {
         const participants = await db.collection('participants').where('classId', '==', classId).get();
         return participants.docs.map((doc) => doc.data().uid).filter((uid): uid is string => typeof uid === 'string');
       },
-    });
+    }, { email: request.auth?.token.email, emailVerified: request.auth?.token.email_verified === true });
   } catch (error) {
     if (error instanceof NotificationError) throw new HttpsError(error.code, error.message);
     // Never return database records, tokens, or raw upstream errors to the caller.

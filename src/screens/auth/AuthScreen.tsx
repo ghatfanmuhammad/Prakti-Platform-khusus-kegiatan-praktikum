@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,8 +13,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ROLE_LABELS } from '../../features/auth/roles';
 import { usePrakti } from '../../context/PraktiContext';
 import {
+  completeStaffRegistration,
+  pendingStaffRegistration,
+  resendStaffVerification,
   formatAuthError,
   loginUser,
   registerUser,
@@ -31,17 +35,17 @@ export function AuthScreen({ onBypassDemo }: Props) {
   const insets = useSafeAreaInsets();
   const { masuk } = usePrakti();
 
-  // Mode: 'login' | 'register'
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  // Input states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('praktikan');
   const [nimOrCode, setNimOrCode] = useState('');
 
-  // UI status
+  const [verification, setVerification] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => { let active = true; pendingStaffRegistration().then((value) => { if (active) setVerification(value); }).catch(() => {}); return () => { active = false; }; }, []);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -60,7 +64,7 @@ export function AuthScreen({ onBypassDemo }: Props) {
       }
       if (!nimOrCode.trim()) {
         setErrorMessage(
-          role === 'praktikan' ? 'NIM wajib diisi.' : 'Kode Asisten wajib diisi.',
+          role === 'praktikan' ? 'NIM wajib diisi.' : 'Kode Staf wajib diisi.',
         );
         return;
       }
@@ -69,14 +73,13 @@ export function AuthScreen({ onBypassDemo }: Props) {
     setLoading(true);
 
     try {
-      // Simpan ke state global aplikasi sesuai tipe CurrentUser
       const profile =
         mode === 'login'
           ? await loginUser(email, password)
           : await registerUser(email, password, name, role, nimOrCode);
       masuk(toCurrentUser(profile));
     } catch (err: any) {
-      console.warn('Firebase Auth error:', err);
+      if (err?.code === 'app/email-verification-required' || err?.code === 'app/profile-not-found') setVerification(true);
       const pesan = formatAuthError(err?.code ?? '', {
         role: mode === 'register' ? role : undefined,
       });
@@ -92,13 +95,11 @@ export function AuthScreen({ onBypassDemo }: Props) {
       style={styles.root}
     >
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.xl }]}>
-        {/* Header Logo */}
         <View style={styles.header}>
           <Text style={styles.logo}>PRAKTI</Text>
           <Text style={styles.tagline}>Autentikasi Kegiatan Praktikum</Text>
         </View>
 
-        {/* Tab Toggle Login / Register */}
         <View style={styles.tabContainer}>
           <Pressable
             style={[styles.tabBtn, mode === 'login' && styles.tabBtnActive]}
@@ -124,7 +125,6 @@ export function AuthScreen({ onBypassDemo }: Props) {
           </Pressable>
         </View>
 
-        {/* Error Banner */}
         {errorMessage ? (
           <View style={styles.errorBox}>
             <Ionicons name="alert-circle" size={20} color={colors.danger} />
@@ -132,66 +132,57 @@ export function AuthScreen({ onBypassDemo }: Props) {
           </View>
         ) : null}
 
-        {/* Form Card */}
+        {verification && <View style={styles.formCard}>
+          <Text style={styles.fieldLabel}>Verifikasi email staf</Text>
+          <Text style={styles.tagline}>Buka tautan di email Anda. Setelah terverifikasi, lanjutkan dengan akun dan UID yang sama. Jika data pendaftaran belum tersimpan di perangkat ini, isi nama, kode, dan peran pada formulir Daftar Akun.</Text>
+          {notice ? <Text accessibilityLiveRegion="polite">{notice}</Text> : null}
+          <Pressable disabled={loading} style={styles.submitBtn} onPress={async () => {
+            setLoading(true); setErrorMessage(null);
+            try { const profile = await completeStaffRegistration({ name, role, nimOrCode }); masuk(toCurrentUser(profile)); }
+            catch (err: any) { setErrorMessage(formatAuthError(err?.code, { role })); }
+            finally { setLoading(false); }
+          }}><Text style={styles.submitBtnText}>Saya sudah verifikasi · Lanjutkan</Text></Pressable>
+          <Pressable disabled={loading} style={styles.bypassBtn} onPress={async () => {
+            setLoading(true);
+            try { await resendStaffVerification(); setNotice('Tautan verifikasi dikirim. Periksa kotak masuk dan spam.'); }
+            catch (err: any) { setErrorMessage(formatAuthError(err?.code)); }
+            finally { setLoading(false); }
+          }}><Text style={styles.bypassText}>Kirim ulang email verifikasi</Text></Pressable>
+        </View>}
         <View style={styles.formCard}>
           {mode === 'register' && (
             <>
-              {/* Pilihan Peran */}
               <Text style={styles.fieldLabel}>Peran Pengguna:</Text>
               <View style={styles.roleToggleRow}>
-                <Pressable
-                  style={[styles.roleBtn, role === 'praktikan' && styles.roleBtnActive]}
-                  onPress={() => setRole('praktikan')}
-                >
-                  <Ionicons
-                    name="person-outline"
-                    size={18}
-                    color={role === 'praktikan' ? colors.surface : colors.navy}
-                  />
-                  <Text
-                    style={[
-                      styles.roleBtnText,
-                      role === 'praktikan' && styles.roleBtnTextActive,
-                    ]}
-                  >
-                    Praktikan
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[styles.roleBtn, role === 'asisten' && styles.roleBtnActive]}
-                  onPress={() => setRole('asisten')}
-                >
-                  <Ionicons
-                    name="school-outline"
-                    size={18}
-                    color={role === 'asisten' ? colors.surface : colors.navy}
-                  />
-                  <Text
-                    style={[styles.roleBtnText, role === 'asisten' && styles.roleBtnTextActive]}
-                  >
-                    Asisten
-                  </Text>
-                </Pressable>
+                {(['praktikan', 'asprak', 'aslab'] as const).map((value) => (
+                  <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: role === value }}
+                    style={[styles.roleBtn, role === value && styles.roleBtnActive]} onPress={() => setRole(value)}>
+                    <Text style={[styles.roleBtnText, role === value && styles.roleBtnTextActive]}>{ROLE_LABELS[value]}</Text>
+                  </Pressable>
+                ))}
               </View>
 
-              {/* Input Nama */}
               <Text style={styles.fieldLabel}>Nama Lengkap:</Text>
               <TextInput
                 style={styles.input}
-                placeholder="cth. Ghatfan Muhammad"
+                placeholder="cth. Felicia Amanda"
                 placeholderTextColor={colors.textSecondary}
                 value={name}
                 onChangeText={setName}
               />
 
-              {/* Input NIM / Kode */}
               <Text style={styles.fieldLabel}>
-                {role === 'praktikan' ? 'Nomor Induk Mahasiswa (NIM):' : 'Kode Asisten:'}
+                {role === 'praktikan' ? 'Nomor Induk Mahasiswa (NIM):' : 'Kode Staf:'}
               </Text>
               <TextInput
                 style={styles.input}
-                placeholder={role === 'praktikan' ? 'cth. 1301213000' : 'cth. AST-01'}
+                placeholder={
+                  role === 'praktikan'
+                    ? 'cth. 1301213000'
+                    : role === 'aslab'
+                      ? 'cth. ASL-01'
+                      : 'cth. ASP-01'
+                }
                 placeholderTextColor={colors.textSecondary}
                 value={nimOrCode}
                 onChangeText={setNimOrCode}
@@ -199,7 +190,6 @@ export function AuthScreen({ onBypassDemo }: Props) {
             </>
           )}
 
-          {/* Input Email */}
           <Text style={styles.fieldLabel}>Email:</Text>
           <TextInput
             style={styles.input}
@@ -211,7 +201,6 @@ export function AuthScreen({ onBypassDemo }: Props) {
             onChangeText={setEmail}
           />
 
-          {/* Input Password */}
           <Text style={styles.fieldLabel}>Kata Sandi:</Text>
           <TextInput
             style={styles.input}
@@ -222,7 +211,6 @@ export function AuthScreen({ onBypassDemo }: Props) {
             onChangeText={setPassword}
           />
 
-          {/* Tombol Submit */}
           <Pressable
             disabled={loading}
             style={[styles.submitBtn, loading && styles.submitBtnDisabled]}
@@ -238,10 +226,9 @@ export function AuthScreen({ onBypassDemo }: Props) {
           </Pressable>
         </View>
 
-        {/* Opsi Beralih ke Mode Demo (Fallback Sprint 1) — hanya di build development */}
         {__DEV__ && onBypassDemo && (
           <Pressable style={styles.bypassBtn} onPress={onBypassDemo}>
-            <Text style={styles.bypassText}>Gunakan Data Dummy Demo (Sprint 1) &rarr;</Text>
+            <Text style={styles.bypassText}>Gunakan Data Dummy Demo &rarr;</Text>
           </Pressable>
         )}
       </ScrollView>
@@ -305,14 +292,16 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  roleToggleRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  roleToggleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
   roleBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 92,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border,

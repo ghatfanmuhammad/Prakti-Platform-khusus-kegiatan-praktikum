@@ -1,6 +1,11 @@
-export type Role = 'asisten' | 'praktikan';
+export type Role = 'aslab' | 'asprak' | 'praktikan';
 
 export type SessionStatus = 'belum_dibuka' | 'dibuka' | 'ditutup';
+
+export interface Aslab {
+  id: string;
+  nama: string;
+}
 
 export interface Asisten {
   id: string;
@@ -13,15 +18,19 @@ export interface Praktikan {
   nama: string;
 }
 
-/** Pengguna yang sedang aktif, dipilih lewat layar pemilihan peran. */
+/** Pengguna yang sedang aktif. */
 export type CurrentUser =
-  | { role: 'asisten'; asisten: Asisten }
+  | { role: 'aslab'; asisten: Asisten }
+  | { role: 'asprak'; asisten: Asisten }
   | { role: 'praktikan'; praktikan: Praktikan };
 
 export interface Sesi {
   id: string;
   classId?: string;
   sessionId?: string;
+  namaLab?: string;
+  toleransiMenit?: number;
+  nominalDenda?: number;
   modul?: string;
   keterangan?: string;
   praktikum: string;
@@ -41,7 +50,11 @@ export interface Sesi {
   kode: string | null;
 }
 
+export type StatusWaktu = 'tepat_waktu' | 'terlambat';
+
 export interface Presensi {
+  statusWaktu?: StatusWaktu;
+  menitTerlambat?: number;
   sesiId: string;
   praktikanId: string;
   /** Waktu kehadiran dalam format ISO 8601. */

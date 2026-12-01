@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
@@ -14,12 +14,12 @@ import { useToast } from '../../components/Toast';
 import { useDenda } from '../../features/pembayaran/hooks';
 import { formatRupiah, type Denda } from '../../features/pembayaran/kontrak';
 import { DendaStatusBadge } from '../../features/pembayaran/StatusPembayaranBadge';
-import type { AppStackParamList } from '../../navigation/types';
+import type { ScreenProps } from '../../navigation/types';
 import { bayarDenda, formatPembayaranError } from '../../services/pembayaranService';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatTanggal } from '../../utils/date';
 
-type Props = NativeStackScreenProps<AppStackParamList, 'Tagihan'>;
+type Props = ScreenProps<'Tagihan'>;
 
 const LABEL_TOMBOL: Partial<Record<Denda['status'], string>> = {
   belum_dibayar: 'Bayar',
