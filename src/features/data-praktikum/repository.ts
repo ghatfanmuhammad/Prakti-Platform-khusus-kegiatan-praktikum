@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   getDocs,
-  getDoc,
   onSnapshot,
   query,
   runTransaction,
