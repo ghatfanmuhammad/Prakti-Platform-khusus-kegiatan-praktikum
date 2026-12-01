@@ -79,6 +79,9 @@ test('class ownership is immutable and isolates Aslab accounts; Asprak/legacy/Pr
   assert.equal((await getDocs(query(collection(aslab, 'classes'), where('aslabUid', '==', 'lab')))).size, 2);
   await denied(getDocs(collection(aslab, 'classes')));
   await denied(getDocs(collection(aslab, 'users')));
+  await getDocs(query(collection(aslab, 'users'), where('role', 'in', ['praktikan', 'asprak'])));
+  await denied(getDocs(query(collection(asprak, 'users'), where('role', 'in', ['praktikan', 'asprak']))));
+  await denied(getDocs(query(collection(aslab, 'users'), where('role', '==', 'aslab'))));
   await denied(getDoc(doc(asprak, 'users/lab')));
   await denied(getDoc(doc(student, 'users/staff')));
   await denied(getDoc(doc(client('legacy'), 'classes/a')));

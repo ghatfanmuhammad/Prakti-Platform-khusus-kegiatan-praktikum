@@ -47,9 +47,10 @@ service cloud.firestore {
 
     // ---------- users/{uid}: profil & peran ----------
     match /users/{uid} {
-      // Aslab dapat lookup UID untuk validasi peserta/penugasan; tidak boleh listing seluruh profil.
+      // Aslab dapat lookup UID untuk validasi peserta/penugasan, dan membaca daftar profil
+      // praktikan/asprak untuk mencocokkan NIM/email saat impor (SRS-022/023). Profil Aslab lain tetap tertutup.
       allow get: if signedIn() && (request.auth.uid == uid || isAslab());
-      allow list: if false;
+      allow list: if isAslab() && resource.data.role in ['praktikan', 'asprak'];
 
       allow create: if signedIn()
         && request.auth.uid == uid

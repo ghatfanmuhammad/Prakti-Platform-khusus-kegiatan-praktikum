@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocs,
   onSnapshot,
   query,
   runTransaction,
@@ -11,7 +12,9 @@ import {
   type Transaction,
 } from 'firebase/firestore';
 import { auth, db } from '../../services/firebase';
+import type { Role } from '../../types';
 import { buatKodeSesi } from '../../utils/code';
+import type { AkunPenggunaRingkas } from '../impor/pencocokan';
 import type {
   FormValues,
   Kind,
@@ -291,6 +294,23 @@ export async function changeSessionStatus(
     } else {
       tx.delete(codeRef);
     }
+  });
+}
+
+/** Mengambil daftar akun pengguna untuk pencocokan NIM/email/kode oleh Aslab (SRS-022 & SRS-023). */
+export async function ambilDaftarAkunPengguna(): Promise<AkunPenggunaRingkas[]> {
+  context();
+  // Rules hanya mengizinkan Aslab membaca daftar profil praktikan/asprak.
+  const snap = await getDocs(query(collection(db, 'users'), where('role', 'in', ['praktikan', 'asprak'])));
+  return snap.docs.map((item) => {
+    const d = item.data();
+    return {
+      uid: String(d.uid ?? item.id),
+      email: String(d.email ?? ''),
+      name: String(d.name ?? ''),
+      role: (d.role ?? 'praktikan') as Role,
+      nimOrCode: String(d.nimOrCode ?? ''),
+    };
   });
 }
 
