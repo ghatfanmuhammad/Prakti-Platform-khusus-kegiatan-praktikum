@@ -17,7 +17,7 @@ async function planMigration(db, mapping = {}) {
       plan.conflicts.push(`Profil ${uid}: email/UID tidak valid`); continue;
     }
     const whitelist = (await db.doc(`staf_terdaftar/${email}`).get()).data();
-    if (whitelist && (whitelist.role !== 'asprak' || whitelist.email !== email)) {
+    if (whitelist && (whitelist.role !== 'asprak' || (whitelist.email !== undefined && whitelist.email !== email))) {
       plan.conflicts.push(`Daftar staf ${email} berbeda; perlu keputusan koordinator`); continue;
     }
     plan.users.push({ uid, email });
@@ -59,7 +59,7 @@ async function applyMigration(db, plan, timestamp) {
       const [userSnap, staffSnap] = await Promise.all([tx.get(ref), tx.get(staff)]);
       const user = userSnap.data(), whitelist = staffSnap.data();
       if (!user || !['asisten', 'asprak'].includes(user.role) || emailKey(user.email) !== email
-        || (whitelist && (whitelist.role !== 'asprak' || whitelist.email !== email))) throw new Error(`Konflik bersamaan pada ${uid}`);
+        || (whitelist && (whitelist.role !== 'asprak' || (whitelist.email !== undefined && whitelist.email !== email)))) throw new Error(`Konflik bersamaan pada ${uid}`);
       if (user.role === 'asisten') tx.update(ref, { role: 'asprak' });
       if (!whitelist) tx.set(staff, { email, role: 'asprak' });
     });

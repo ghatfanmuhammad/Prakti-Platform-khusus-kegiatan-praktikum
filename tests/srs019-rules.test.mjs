@@ -12,11 +12,11 @@ const projectId = 'demo-prakti-srs019-tests';
 const apps = [];
 const denied = (op) => assert.rejects(op, (error) => error.code === 'permission-denied');
 let admin, aslab, otherLab, asprak, unassigned, student;
-function client(uid, email = `${uid}@example.test`) {
+function client(uid, email = `${uid}@example.test`, verified = true) {
   const app = initializeApp({ projectId, apiKey: 'demo-key', appId: 'demo-app' }, `srs019-${apps.length}`);
   apps.push(app);
   const db = getFirestore(app), url = new URL(`http://${address}`);
-  connectFirestoreEmulator(db, url.hostname, Number(url.port), { mockUserToken: uid === 'owner' ? 'owner' : { sub: uid, email } });
+  connectFirestoreEmulator(db, url.hostname, Number(url.port), { mockUserToken: uid === 'owner' ? 'owner' : { sub: uid, email, email_verified: verified } });
   return db;
 }
 const klass = (aslabUid) => ({ aslabUid, kode: 'A', namaPraktikum: 'Lab A', participantCount: 0, scheduleCount: 0, sessionCount: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -29,6 +29,7 @@ before(async () => {
   assert.equal((await fetch(`http://${address}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: 'DELETE' })).ok, true);
   admin = client('owner');
   const batch = writeBatch(admin);
+  for (const [uid, role] of [['lab','aslab'], ['lab2','aslab'], ['staff','asprak'], ['outside','asprak']]) batch.set(doc(admin, 'staf_terdaftar', `${uid}@example.test`), { role });
   for (const [uid, role] of Object.entries({ lab: 'aslab', lab2: 'aslab', staff: 'asprak', outside: 'asprak', student: 'praktikan', legacy: 'asisten' })) batch.set(doc(admin, 'users', uid), { uid, role, email: `${uid}@example.test`, name: uid, nimOrCode: '001' });
   batch.set(doc(admin, 'classes/a'), klass('lab'));
   batch.set(doc(admin, 'classes/b'), klass('lab2'));
@@ -85,11 +86,11 @@ test('class ownership is immutable and isolates Aslab accounts; Asprak/legacy/Pr
 
 test('only class owner assigns Asprak; assignments grant and revoke scoped access', options, async () => {
   const ref = doc(aslab, 'pengampu/a~outside');
-  await denied(setDoc(doc(asprak, 'pengampu/a~outside'), { classId: 'a', uid: 'outside', createdAt: serverTimestamp() }));
-  await denied(setDoc(doc(otherLab, 'pengampu/a~outside'), { classId: 'a', uid: 'outside', createdAt: serverTimestamp() }));
+  await denied(setDoc(doc(asprak, 'pengampu/a~outside'), { classId: 'a', uid: 'outside', nama: 'Outside', kode: 'ASP', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  await denied(setDoc(doc(otherLab, 'pengampu/a~outside'), { classId: 'a', uid: 'outside', nama: 'Outside', kode: 'ASP', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   await denied(setDoc(doc(aslab, 'pengampu/a~student'), { classId: 'a', uid: 'student', createdAt: serverTimestamp() }));
   await denied(getDoc(doc(unassigned, 'classes/a')));
-  await setDoc(ref, { classId: 'a', uid: 'outside', createdAt: serverTimestamp() });
+  await setDoc(ref, { classId: 'a', uid: 'outside', nama: 'Outside', kode: 'ASP', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   assert.equal((await getDoc(doc(unassigned, 'classes/a'))).exists(), true);
   await denied(updateDoc(ref, { uid: 'student' }));
   await denied(deleteDoc(doc(unassigned, 'pengampu/a~outside')));
@@ -166,7 +167,7 @@ test('Admin SDK migration dry-run and repeat apply preserve UID, old records and
       const result = await dispatchNotification('legacy-staff', { jenis: 'sesi_dibuka', classId: 'legacy-class', sessionId: 's' }, {
         read: async (path) => (await db.doc(path).get()).data(),
         members: async (classId) => (await db.collection('participants').where('classId', '==', classId).get()).docs.map((doc) => doc.data().uid),
-      });
+      }, { email: 'legacy@example.test', emailVerified: true });
       assert.equal(result.terkirim, 1); assert.deepEqual(sent.map((p) => p.to), ['ExpoPushToken[target]']);
     } finally { globalThis.fetch = previous; }
     await db.doc('users/conflict').set({ uid: 'conflict', email: 'conflict@example.test', role: 'asisten' });
@@ -176,4 +177,25 @@ test('Admin SDK migration dry-run and repeat apply preserve UID, old records and
     await assert.rejects(applyMigration(db, conflict, () => FieldValue.serverTimestamp()), /Konflik/);
     assert.equal((await db.doc('users/conflict').get()).data().role, 'asisten');
   } finally { await closeAdmin(app); }
+});
+
+
+test('staff email ownership is mandatory for signup and migrated account access; same UID resumes after verification', options, async () => {
+  const uid = 'verification', email = `${uid}@example.test`;
+  await setDoc(doc(admin, 'staf_terdaftar', email), { role: 'asprak' });
+  await denied(setDoc(doc(client(uid, email, false), 'users', uid), profile(uid, 'asprak')));
+  const verified = client(uid, email, true);
+  await setDoc(doc(verified, 'users', uid), profile(uid, 'asprak'));
+  await setDoc(doc(admin, 'pengampu', `a~${uid}`), { classId: 'a', uid });
+  assert.equal((await getDoc(doc(verified, 'classes/a'))).exists(), true);
+  await denied(getDoc(doc(client(uid, email, false), 'classes/a')));
+  // Role migration changes neither Auth UID nor token ownership requirements.
+  await setDoc(doc(admin, 'users/migrated'), { uid: 'migrated', role: 'asprak', legacyData: 'keep' });
+  await setDoc(doc(admin, 'staf_terdaftar/migrated@example.test'), { role: 'asprak' });
+  await setDoc(doc(admin, 'pengampu/a~migrated'), { classId: 'a', uid: 'migrated' });
+  await denied(getDoc(doc(client('migrated', 'migrated@example.test', false), 'classes/a')));
+  assert.equal((await getDoc(doc(client('migrated'), 'classes/a'))).exists(), true);
+  assert.equal((await getDoc(doc(admin, 'users/migrated'))).data().legacyData, 'keep');
+  await deleteDoc(doc(admin, 'staf_terdaftar', email));
+  await denied(getDoc(doc(verified, 'classes/a')));
 });
