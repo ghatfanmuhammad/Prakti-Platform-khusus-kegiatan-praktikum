@@ -1,0 +1,23 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "izin",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "sesiId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "praktikanId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

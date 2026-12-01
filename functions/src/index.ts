@@ -21,3 +21,6 @@ export const kirimNotifikasi = onCall(async (request) => {
     throw new HttpsError('internal', 'Notifikasi gagal diproses server.');
   }
 });
+
+// SRS-025: same initialized Admin app; no client input determines attendance time or fine amount.
+export { klasifikasiKehadiran, bebaskanDendaIzin } from './denda';

@@ -1,0 +1,11 @@
+diff --git a/functions/src/midtrans.ts b/functions/src/midtrans.ts
+--- a/functions/src/midtrans.ts
++++ b/functions/src/midtrans.ts
+@@ -119,6 +119,7 @@ export function statusDendaSetelah(
+   orderId: string,
+   status: StatusPembayaran,
+ ): StatusDenda | null {
++  if (denda.status === 'dibebaskan') return null;
+   if (status === 'success') return denda.status === 'lunas' ? null : 'lunas';
+   // Kegagalan order lama tidak boleh menimpa order yang lebih baru.
+   if (status === 'failed' && denda.orderIdTerakhir === orderId && denda.status === 'pending') return 'gagal';
