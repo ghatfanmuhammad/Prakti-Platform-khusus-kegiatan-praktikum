@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '../../components/AppHeader';
@@ -9,11 +9,11 @@ import { LoadingState } from '../../components/LoadingState';
 import { usePembayaran } from '../../features/pembayaran/hooks';
 import { formatRupiah } from '../../features/pembayaran/kontrak';
 import { PembayaranStatusBadge } from '../../features/pembayaran/StatusPembayaranBadge';
-import type { AppStackParamList } from '../../navigation/types';
+import type { ScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 import { formatTanggal } from '../../utils/date';
 
-type Props = NativeStackScreenProps<AppStackParamList, 'RiwayatPembayaran'>;
+type Props = ScreenProps<'RiwayatPembayaran'>;
 
 const METODE: Record<string, string> = {
   bank_transfer: 'Transfer bank (VA)',

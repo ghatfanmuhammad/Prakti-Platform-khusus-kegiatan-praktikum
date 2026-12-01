@@ -30,11 +30,11 @@ test('jenis notifikasi hanya dikirim saat status berubah', () => {
 });
 
 test('mengetuk notifikasi membuka layar yang sesuai', () => {
-  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'denda_baru', dendaId: 'd1' }), { name: 'Tagihan' });
-  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'pembayaran_gagal', orderId: 'o' }), { name: 'Tagihan' });
-  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'pembayaran_tertunda', orderId: 'o' }), { name: 'Tagihan' });
-  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'pembayaran_berhasil', orderId: 'o' }), { name: 'RiwayatPembayaran' });
-  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'sesi_dibuka', sesiId: 'c~s' }), { name: 'Presensi', params: { sesiId: 'c~s' } });
+  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'denda_baru', dendaId: 'd1' }), { screen: 'tagihan' });
+  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'pembayaran_gagal', orderId: 'o' }), { screen: 'tagihan' });
+  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'pembayaran_tertunda', orderId: 'o' }), { screen: 'tagihan' });
+  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'pembayaran_berhasil', orderId: 'o' }), { screen: 'riwayat-pembayaran' });
+  assert.deepEqual(aksi.ruteNotifikasi({ jenis: 'sesi_dibuka', sesiId: 'c~s' }), { screen: 'presensi', sesiId: 'c~s' });
   assert.equal(aksi.ruteNotifikasi({ jenis: 'tidak_dikenal' }), null);
   assert.equal(aksi.ruteNotifikasi(undefined), null);
 });
