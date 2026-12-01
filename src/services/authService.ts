@@ -4,6 +4,7 @@ import {
   deleteUser,
   onIdTokenChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   reload,
   signInWithEmailAndPassword,
   signOut,
@@ -161,6 +162,11 @@ export async function loginUser(email: string, pass: string): Promise<UserProfil
   if (profile.role !== 'praktikan' && !user.emailVerified)
     throw new AppAuthError('app/email-verification-required', 'Verifikasi kepemilikan email staf.');
   return profile;
+}
+
+/** Mengirim tautan atur ulang kata sandi ke email pengguna. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim().toLowerCase());
 }
 
 /**
