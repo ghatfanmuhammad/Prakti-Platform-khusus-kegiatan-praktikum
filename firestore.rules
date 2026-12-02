@@ -327,14 +327,12 @@ service cloud.firestore {
     }
 
     match /participants/{id} {
-      // Owner transaction preflight may read a missing canonical membership, without listing profiles.
-      allow get: if resource == null && id.split('~').size() == 2
-        && idValid(id.split('~')[0]) && idValid(id.split('~')[1])
-        && pemilikKelas(id.split('~')[0]);
-      allow read: if (isPraktikan() && resource.data.uid == request.auth.uid)
+      allow read: if resource != null && ((isPraktikan() && resource.data.uid == request.auth.uid)
         || pemilikKelas(resource.data.classId)
-        || mengampu(resource.data.classId)
-       ;
+        || mengampu(resource.data.classId));
+      // Dokumen yang belum ada: pemilik Lab boleh memastikan belum ada sebelum menambah/memindah
+      // praktikan di dalam transaksi. ID dokumen berformat `classId~uid`.
+      allow get: if resource == null && pemilikKelas(id.split('~')[0]);
       allow create: if pemilikKelas(request.resource.data.classId)
         && pesertaValid(request.resource.data, id)
         && request.resource.data.createdAt == request.time
@@ -357,12 +355,11 @@ service cloud.firestore {
     }
 
     match /pengampu/{id} {
-      // Owner transaction preflight may read a missing canonical membership, without listing profiles.
-      allow get: if resource == null && id.split('~').size() == 2
-        && idValid(id.split('~')[0]) && idValid(id.split('~')[1])
-        && pemilikKelas(id.split('~')[0]);
-      allow read: if (isAsprak() && resource.data.uid == request.auth.uid)
-        || pemilikKelas(resource.data.classId);
+      allow read: if resource != null && ((isAsprak() && resource.data.uid == request.auth.uid)
+        || pemilikKelas(resource.data.classId));
+      // Dokumen yang belum ada: pemilik Lab boleh memastikan belum ada sebelum menugaskan/memindah
+      // Asprak di dalam transaksi. ID dokumen berformat `classId~uid`.
+      allow get: if resource == null && pemilikKelas(id.split('~')[0]);
       allow create: if pemilikKelas(request.resource.data.classId)
         && pengampuValid(request.resource.data, id)
         && request.resource.data.createdAt == request.time;
@@ -466,7 +463,12 @@ service cloud.firestore {
       allow create: if isPraktikan() && catatanHadirValid(request.resource.data, id);
     }
 
-    // Durable waiver markers are server-only. Invoice ACL is shared with payments below.
+    // SRS-025: Admin SDK only writes classification, invoices and monotonic waiver markers.
+    match /denda/{attendanceId} {
+      allow read: if stafKelas(resource.data.classId)
+        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
+      allow write: if false;
+    }
     match /pembebasanDenda/{attendanceId} { allow read, write: if false; }
 
     // ---------- pushTokens/{uid}: token Expo push per akun (SRS-017) ----------
@@ -506,15 +508,6 @@ service cloud.firestore {
         && (!('aslabUid' in resource.data) || request.resource.data.aslabUid == resource.data.aslabUid);
       allow delete: if isAslab()
         && (!('aslabUid' in resource.data) || resource.data.aslabUid == request.auth.uid);
-    }
-
-    // ---------- denda/{dendaId}: tagihan keterlambatan (SRS-025, dibaca SRS-027) ----------
-    // Dibuat dan diubah hanya oleh Cloud Functions (Admin SDK). Praktikan hanya melihat miliknya.
-    match /denda/{dendaId} {
-      // Aslab pemilik kelas dan Asprak pengampu boleh memantau; sama dengan rules SRS-025.
-      allow get, list: if stafKelas(resource.data.classId)
-        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
-      allow write: if false;
     }
 
     // ---------- pembayaran/{orderId}: transaksi Midtrans (SRS-027/028) ----------
