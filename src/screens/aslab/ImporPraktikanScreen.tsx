@@ -1,3 +1,4 @@
+import { cariAkunUntukImpor } from '../../services/pencarianAkunService';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -24,7 +25,6 @@ import { PindahPraktikanSheet } from '../../features/data-praktikum/PindahPrakti
 import { errorMessage } from '../../features/data-praktikum/errors';
 import type { Participant, RiwayatPindah } from '../../features/data-praktikum/models';
 import {
-  ambilDaftarAkunPengguna,
   deleteRecord,
   saveRecord,
   subscribeRiwayatPindah,
@@ -91,7 +91,7 @@ export function ImporPraktikanScreen({
     data: AkunPenggunaRingkas[];
     loading: boolean;
     error: string | null;
-  }>({ attempt: 0, data: [], loading: true, error: null });
+  }>({ attempt: 0, data: [], loading: false, error: null });
 
   const [riwayat, setRiwayat] = useState<RiwayatPindah[]>([]);
 
@@ -112,29 +112,6 @@ export function ImporPraktikanScreen({
   const [busy, setBusy] = useState(false);
   const [pesan, setPesan] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!aslab || isDemo) return;
-    let active = true;
-    ambilDaftarAkunPengguna()
-      .then((data) => {
-        if (active) {
-          setUsersState((prev) => ({ ...prev, data, loading: false, error: null }));
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setUsersState((prev) => ({
-            ...prev,
-            loading: false,
-            error: errorMessage(err),
-          }));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [aslab, isDemo, usersState.attempt]);
 
   useEffect(() => {
     if (!aslab || isDemo) return;
@@ -185,6 +162,17 @@ export function ImporPraktikanScreen({
     [usersState.data],
   );
 
+  const lookupKey = JSON.stringify([{email:singleEmail,code:singleNim}, ...rows.map(r=>({email:r.data.email,code:r.data.nim})), ...(editingRow ? [{email:editingRow.data.email,code:editingRow.data.nim}] : [])]);
+  useEffect(() => {
+    if (!aslab || isDemo || !activeClassId) return;
+    let active=true;
+    const timer=setTimeout(()=>{
+      cariAkunUntukImpor(activeClassId,'praktikan',JSON.parse(lookupKey)).then(data=>{if(active) setUsersState(prev=>({...prev,data,loading:false,error:null}));})
+        .catch(err=>{if(active) setUsersState(prev=>({...prev,data:[],loading:false,error:errorMessage(err)}));});
+    },350);
+    return()=>{active=false;clearTimeout(timer);};
+  },[aslab,isDemo,activeClassId,lookupKey,usersState.attempt]);
+
   if (!aslab) return null;
 
   async function handleUnduhTemplate() {
@@ -214,15 +202,18 @@ export function ImporPraktikanScreen({
       const file = await pilihFileCsv();
       if (!file) return;
       const parsed = parseCsv(file.content);
-      const mapped = petakanCsvPraktikan(parsed.rows).map((item) => ({
+      const source = petakanCsvPraktikan(parsed.rows);
+      const accounts = isDemo ? usersState.data : await cariAkunUntukImpor(activeClassId, 'praktikan', source.map(r=>({ email:r.data.email,code:r.data.nim })));
+      setUsersState(prev=>({...prev,data:accounts,loading:false,error:null}));
+      const mapped = source.map((item) => ({
         ...item,
-        data: lengkapiPraktikan(item.data, usersState.data),
+        data: lengkapiPraktikan(item.data, accounts),
       }));
       if (mapped.length === 0) {
         throw new Error('File CSV tidak memiliki baris data.');
       }
       setFileName(file.name);
-      setRows(buatBarisTinjauan(mapped, revalidator));
+      setRows(buatBarisTinjauan(mapped, buatRevalidatorPraktikan(accounts, existingUids)));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca file CSV.');
     } finally {
@@ -336,20 +327,20 @@ export function ImporPraktikanScreen({
       <AppHeader subtitle="Praktikan Lab" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {labs.loading || (!isDemo && usersState.loading) ? (
+        {labs.loading ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={colors.navy} />
             <Text style={styles.helper}>Memuat data Lab dan daftar akun…</Text>
           </View>
-        ) : labs.error || usersState.error ? (
+        ) : labs.error ? (
           <Card style={styles.card}>
-            <Text style={styles.errorText}>{labs.error ?? usersState.error}</Text>
+            <Text style={styles.errorText}>{labs.error}</Text>
             <Button
               label="Coba Lagi"
               variant="outline"
               onPress={() => {
                 labs.retry();
-                setUsersState((prev) => ({ ...prev, attempt: prev.attempt + 1, loading: true }));
+                setUsersState((prev) => ({ ...prev, attempt: prev.attempt + 1, loading: false }));
               }}
             />
           </Card>
@@ -515,7 +506,7 @@ export function ImporPraktikanScreen({
 
                 {singleMatch ? (
                   singleMatch.error ? (
-                    <Text style={styles.errorText}>{singleMatch.error}</Text>
+                    <Text style={styles.errorText}>{usersState.error ?? singleMatch.error}</Text>
                   ) : singleMatch.akun ? (
                     <View style={styles.previewBox}>
                       <Text style={styles.previewTitle}>Akun cocok: {singleMatch.akun.name}</Text>

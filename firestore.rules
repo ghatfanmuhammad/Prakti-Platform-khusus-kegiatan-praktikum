@@ -311,6 +311,10 @@ service cloud.firestore {
     }
 
     match /participants/{id} {
+      // Owner transaction preflight may read a missing canonical membership, without listing profiles.
+      allow get: if resource == null && id.split('~').size() == 2
+        && idValid(id.split('~')[0]) && idValid(id.split('~')[1])
+        && pemilikKelas(id.split('~')[0]);
       allow read: if (isPraktikan() && resource.data.uid == request.auth.uid)
         || pemilikKelas(resource.data.classId)
         || mengampu(resource.data.classId)
@@ -337,6 +341,10 @@ service cloud.firestore {
     }
 
     match /pengampu/{id} {
+      // Owner transaction preflight may read a missing canonical membership, without listing profiles.
+      allow get: if resource == null && id.split('~').size() == 2
+        && idValid(id.split('~')[0]) && idValid(id.split('~')[1])
+        && pemilikKelas(id.split('~')[0]);
       allow read: if (isAsprak() && resource.data.uid == request.auth.uid)
         || pemilikKelas(resource.data.classId);
       allow create: if pemilikKelas(request.resource.data.classId)
@@ -442,12 +450,7 @@ service cloud.firestore {
       allow create: if isPraktikan() && catatanHadirValid(request.resource.data, id);
     }
 
-    // SRS-025: Admin SDK only writes classification, invoices and monotonic waiver markers.
-    match /denda/{attendanceId} {
-      allow read: if stafKelas(resource.data.classId)
-        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
-      allow write: if false;
-    }
+    // Durable waiver markers are server-only. Invoice ACL is shared with payments below.
     match /pembebasanDenda/{attendanceId} { allow read, write: if false; }
 
     // ---------- pushTokens/{uid}: token Expo push per akun (SRS-017) ----------

@@ -110,6 +110,7 @@ export function statusDendaSetelah(
   orderId: string,
   status: StatusPembayaran,
 ): StatusDenda | null {
+  if (denda.status === 'dibebaskan') return null;
   if (status === 'success') return denda.status === 'lunas' ? null : 'lunas';
   // Kegagalan order lama tidak boleh menimpa order yang lebih baru.
   if (status === 'failed' && denda.orderIdTerakhir === orderId && denda.status === 'pending') return 'gagal';

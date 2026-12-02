@@ -339,3 +339,26 @@ test('SRS-023 enforces Asprak role on assign/import and blocks move if Asprak ha
   assert.equal(history[0][1].dariClassId, 'labA');
   assert.equal(history[0][1].keClassId, 'labB');
 });
+
+test('both identifiers must match even when the other supplied identifier is unknown',()=>{
+  const { cariAkunPraktikan,cariAkunAsprak } = load(path.resolve(__dirname,'../src/features/impor/pencocokan.ts'));
+  const people=[{uid:'student',role:'praktikan',email:'student@example.test',nimOrCode:'123',name:'Student'},{uid:'staff',role:'asprak',email:'staff@example.test',nimOrCode:'ASP',name:'Staff'}];
+  assert.equal(cariAkunPraktikan('wrong','student@example.test',people).akun,null);
+  assert.equal(cariAkunPraktikan('123','missing@example.test',people).akun,null);
+  assert.equal(cariAkunAsprak('staff@example.test','wrong',people).akun,null);
+  assert.equal(cariAkunAsprak('missing@example.test','ASP',people).akun,null);
+});
+
+test('import client sends only requested identifiers in bounded batches and deduplicates minimal results',async()=>{
+  const calls=[];
+  const api=load(path.resolve(__dirname,'../src/services/pencarianAkunService.ts'),{
+    './firebase':{app:{}},
+    'firebase/functions':{getFunctions:()=>({}),httpsCallable:(_fn,name)=>async payload=>{
+      assert.equal(name,'cariAkunImpor');assert.equal(payload.classId,'lab');assert.equal(payload.role,'praktikan');assert.ok(payload.identifiers.length<=50);
+      calls.push(payload);return {data:[null,{uid:'same',role:'praktikan',name:'Student',email:'student@example.test',nimOrCode:'123'}]};
+    }},
+  });
+  assert.deepEqual(await api.cariAkunUntukImpor('lab','praktikan',[{}]),[]);assert.equal(calls.length,0);
+  const result=await api.cariAkunUntukImpor('lab','praktikan',Array.from({length:101},(_,i)=>({code:String(i)})));
+  assert.equal(calls.length,3);assert.deepEqual(calls.map(c=>c.identifiers.length),[50,50,1]);assert.equal(result.length,1);
+});
