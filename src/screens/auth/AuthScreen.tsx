@@ -145,9 +145,16 @@ export function AuthScreen({ onBypassDemo }: Props) {
           : await registerUser(email, password, name, role, nimOrCode);
       masuk(toCurrentUser(profile));
     } catch (err: any) {
-      if (err?.code === 'app/email-verification-required' || err?.code === 'app/profile-not-found') setVerification(true);
-      const pesan = formatAuthError(err?.code ?? '', {
-        role: mode === 'register' ? role : undefined,
+      const code = err?.code ?? '';
+      if (code === 'app/profile-not-found' && mode === 'login') {
+        // Akun Auth ada tetapi profil belum tersimpan: lanjutkan lewat Buat Akun dengan email & sandi yang sama.
+        setVerification(false);
+        setMode('register');
+      } else if (code === 'app/email-verification-required' || code === 'app/profile-not-found') {
+        setVerification(true);
+      }
+      const pesan = formatAuthError(code, {
+        role: err?.role ?? (mode === 'register' ? role : undefined),
       });
       setErrorMessage(pesan);
     } finally {
@@ -237,7 +244,7 @@ export function AuthScreen({ onBypassDemo }: Props) {
               <Pressable disabled={loading} style={styles.submitBtn} onPress={async () => {
                 setLoading(true); setErrorMessage(null);
                 try { const profile = await completeStaffRegistration({ name, role, nimOrCode }); masuk(toCurrentUser(profile)); }
-                catch (err: any) { setErrorMessage(formatAuthError(err?.code, { role })); }
+                catch (err: any) { setErrorMessage(formatAuthError(err?.code, { role: err?.role ?? role })); }
                 finally { setLoading(false); }
               }}><Text style={styles.submitBtnText}>Saya sudah verifikasi · Lanjutkan</Text></Pressable>
               <Pressable disabled={loading} style={styles.linkBtn} onPress={async () => {

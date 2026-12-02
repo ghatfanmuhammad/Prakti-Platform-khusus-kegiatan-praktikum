@@ -4,7 +4,7 @@ const path = require('node:path');
 const load = require('./helpers/load-typescript.cjs');
 const roles = load(path.resolve(path.dirname(module.filename), '../src/features/auth/roles.ts'));
 const filename = path.resolve(path.dirname(module.filename), '../src/services/authService.ts');
-function setup({ rejected = false, storedRole = 'asprak', verified = true, profileExists = true } = {}) {
+function setup({ rejected = false, storedRole = 'asprak', verified = true, profileExists = true, authExists = false, wrongPassword = false } = {}) {
   const calls = [];
   const user = { uid: 'stable-uid', email: 'staff@example.test', emailVerified: verified, getIdToken: async () => { calls.push(['refresh']); } };
   const storage = new Map();
@@ -14,10 +14,16 @@ function setup({ rejected = false, storedRole = 'asprak', verified = true, profi
     'firebase/auth': {
       reload: async () => {},
       sendEmailVerification: async () => { calls.push(['verify']); },
-      createUserWithEmailAndPassword: async (_auth, email) => { calls.push(['create', email]); return { user }; },
+      createUserWithEmailAndPassword: async (_auth, email) => {
+        if (authExists) throw Object.assign(new Error('exists'), { code: 'auth/email-already-in-use' });
+        calls.push(['create', email]); return { user };
+      },
       deleteUser: async (account) => { calls.push(['delete', account.uid]); },
       signOut: async () => { calls.push(['signOut']); },
-      signInWithEmailAndPassword: async () => ({ user }),
+      signInWithEmailAndPassword: async () => {
+        if (wrongPassword) throw Object.assign(new Error('bad'), { code: 'auth/invalid-credential' });
+        return { user };
+      },
     },
     'firebase/firestore': {
       doc: (_db, collection, uid) => ({ collection, uid }), serverTimestamp: () => 'server-time',
@@ -76,6 +82,46 @@ test('legacy login requests migration while a migrated account logs in with the 
   assert.deepEqual(old.calls, [['signOut']]);
   const current = await setup().api.loginUser('old@example.test', 'secret');
   assert.equal(current.role, 'asprak'); assert.equal(current.uid, 'stable-uid');
+});
+
+test('unfinished Auth account resumes registration with the same email and password', async () => {
+  // Praktikan: profil dibuat untuk UID lama, akun tidak dihapus.
+  const student = setup({ authExists: true, profileExists: false });
+  assert.equal((await student.api.registerUser('staff@example.test', 'secret', 'Nama', 'praktikan', '001')).uid, 'stable-uid');
+  assert.deepEqual(student.calls.map(c => c[0]), ['save']);
+  // Staf terverifikasi: langsung melanjutkan ke pembuatan profil (rules tetap memeriksa daftar putih).
+  const staff = setup({ authExists: true, profileExists: false });
+  assert.equal((await staff.api.registerUser('staff@example.test', 'secret', 'Nama', 'asprak', '001')).role, 'asprak');
+  // Staf belum terverifikasi: email verifikasi dikirim ulang.
+  const unverified = setup({ authExists: true, profileExists: false, verified: false });
+  await assert.rejects(unverified.api.registerUser('staff@example.test', 'secret', 'Nama', 'asprak', '001'), e => e.code === 'app/email-verification-required');
+  assert.ok(unverified.calls.some(c => c[0] === 'verify'));
+  // Profil ditolak pada akun lama: hanya keluar, tidak menghapus akun.
+  const denied = setup({ authExists: true, profileExists: false, rejected: true });
+  await assert.rejects(denied.api.registerUser('staff@example.test', 'secret', 'Nama', 'praktikan', '001'));
+  assert.equal(denied.calls.some(c => c[0] === 'delete'), false);
+  assert.deepEqual(denied.calls.at(-1), ['signOut']);
+});
+
+test('existing account with another password or a complete profile is not taken over', async () => {
+  const other = setup({ authExists: true, wrongPassword: true });
+  await assert.rejects(other.api.registerUser('staff@example.test', 'x', 'Nama', 'praktikan', '001'), e => e.code === 'auth/email-already-in-use');
+  const complete = setup({ authExists: true, profileExists: true });
+  await assert.rejects(complete.api.registerUser('staff@example.test', 'secret', 'Nama', 'praktikan', '001'), e => e.code === 'app/account-exists');
+  assert.equal(complete.calls.some(c => c[0] === 'save'), false);
+});
+
+test('login without profile or local draft signs out and points to registration', async () => {
+  const { api, calls } = setup({ profileExists: false, verified: false });
+  await assert.rejects(api.loginUser('staff@example.test', 'secret'), e => e.code === 'app/profile-not-found');
+  assert.deepEqual(calls.at(-1), ['signOut']);
+});
+
+test('whitelist denial carries the requested staff role for the error message', async () => {
+  const { api, storage } = setup({ rejected: true, profileExists: false });
+  storage.set('prakti:registrasi-staf:stable-uid', JSON.stringify({ name: 'Nama', role: 'asprak', nimOrCode: '001' }));
+  await assert.rejects(api.completeStaffRegistration(), e => e.code === 'permission-denied' && e.role === 'asprak');
+  assert.match(api.formatAuthError('permission-denied', { role: 'asprak' }), /Impor Asprak/);
 });
 
 test('route role matrix rejects cross-role operational screens', () => {

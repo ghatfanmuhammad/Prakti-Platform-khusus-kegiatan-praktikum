@@ -1,4 +1,5 @@
 import { test, before, after } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -67,6 +68,27 @@ test('self role changes and whitelist edits are denied for all roles', options, 
     await denied(setDoc(doc(db, 'staf_terdaftar/injected@example.test'), { email: 'injected@example.test', role: 'aslab' }));
     await updateDoc(doc(db, 'users', uid), { name: 'Nama diperbarui' });
   }
+});
+
+test('Aslab can whitelist NEW Asprak emails only; cannot add Aslab, overwrite, delete or read', options, async () => {
+  const entri = (email, role = 'asprak', oleh = 'lab') => ({ email, role, didaftarkanOleh: oleh, createdAt: serverTimestamp() });
+  const email = 'calon@example.test';
+  for (const db of [asprak, student, client('legacy'), client('lab', 'lab@example.test', false)]) await denied(setDoc(doc(db, 'staf_terdaftar', email), entri(email)));
+  await denied(setDoc(doc(aslab, 'staf_terdaftar', email), entri(email, 'aslab')));
+  await denied(setDoc(doc(aslab, 'staf_terdaftar', email), entri('lain@example.test')));
+  await denied(setDoc(doc(aslab, 'staf_terdaftar', email), entri(email, 'asprak', 'lab2')));
+  await denied(setDoc(doc(aslab, 'staf_terdaftar/Upper@example.test'), entri('Upper@example.test')));
+  await denied(setDoc(doc(aslab, 'staf_terdaftar', email), { ...entri(email), ekstra: true }));
+  await setDoc(doc(aslab, 'staf_terdaftar', email), entri(email));
+  // Entri yang sudah ada (termasuk milik Aslab lain) tidak bisa ditimpa, dihapus, atau dibaca.
+  await denied(setDoc(doc(aslab, 'staf_terdaftar', email), entri(email)));
+  await denied(setDoc(doc(aslab, 'staf_terdaftar/lab2@example.test'), entri('lab2@example.test')));
+  await denied(deleteDoc(doc(aslab, 'staf_terdaftar', email)));
+  await denied(getDoc(doc(aslab, 'staf_terdaftar', email)));
+  // Pemilik email sekarang bisa mendaftar sebagai Asprak, tapi tidak sebagai Aslab.
+  const calon = client('calon', email);
+  await denied(setDoc(doc(calon, 'users/calon'), profile('calon', 'aslab', email)));
+  await setDoc(doc(calon, 'users/calon'), profile('calon', 'asprak', email));
 });
 
 test('class ownership is immutable and isolates Aslab accounts; Asprak/legacy/Praktikan cannot create labs', options, async () => {
@@ -142,7 +164,7 @@ test('Admin SDK migration dry-run and repeat apply preserve UID, old records and
     const { planMigration, applyMigration } = require('../scripts/migrate-srs019.cjs');
     const before = await planMigration(db);
     assert.deepEqual(before.needsOwnership, ['legacy-class']);
-    const dry = spawnSync(process.execPath, [new URL('../scripts/migrate-srs019.cjs', import.meta.url).pathname, '--project', migrationProject, '--dry-run'], { encoding: 'utf8', env: { ...process.env, FIRESTORE_EMULATOR_HOST: address } });
+    const dry = spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/migrate-srs019.cjs', import.meta.url)), '--project', migrationProject, '--dry-run'], { encoding: 'utf8', env: { ...process.env, FIRESTORE_EMULATOR_HOST: address } });
     assert.equal(dry.status, 0, dry.stderr);
     assert.equal(JSON.parse(dry.stdout).mode, 'dry-run');
     assert.deepEqual((await db.doc('users/legacy-staff').get()).data(), old);
@@ -163,7 +185,7 @@ test('Admin SDK migration dry-run and repeat apply preserve UID, old records and
     assert.deepEqual([again.users, again.owners, again.assignments], [[], [], []]);
     assert.deepEqual(await applyMigration(db, again, () => FieldValue.serverTimestamp()), { processed: 0 });
     const load = require('./helpers/load-typescript.cjs');
-    const { dispatchNotification } = load(new URL('../functions/src/dispatcher.ts', import.meta.url).pathname);
+    const { dispatchNotification } = load(fileURLToPath(new URL('../functions/src/dispatcher.ts', import.meta.url)));
     const previous = globalThis.fetch, sent = [];
     globalThis.fetch = async (_url, options) => { const body = JSON.parse(options.body); sent.push(...body); return { ok: true, json: async () => ({ data: body.map(() => ({ status: 'ok' })) }) }; };
     try {

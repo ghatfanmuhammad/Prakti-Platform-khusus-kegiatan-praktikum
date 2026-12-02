@@ -6,6 +6,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   where,
   type DocumentData,
   type DocumentSnapshot,
@@ -312,6 +313,37 @@ export async function ambilDaftarAkunPengguna(): Promise<AkunPenggunaRingkas[]> 
       nimOrCode: String(d.nimOrCode ?? ''),
     };
   });
+}
+
+/**
+ * Aslab menambahkan email calon Asprak ke daftar putih `staf_terdaftar` agar pemilik email
+ * dapat membuat akun berperan Asprak. Rules hanya mengizinkan entri BARU dengan role 'asprak'.
+ */
+export async function daftarkanEmailAsprak(emailMentah: string): Promise<string> {
+  const { user } = context();
+  const email = emailMentah.trim().toLowerCase();
+  if (!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(email) || email.length > 120) {
+    throw new Error('Format email tidak valid.');
+  }
+  // Token lama bisa belum membawa status email terverifikasi; rules butuh token terbaru.
+  await user.getIdToken(true);
+  try {
+    await setDoc(doc(db, 'staf_terdaftar', email), {
+      email,
+      role: 'asprak',
+      didaftarkanOleh: user.uid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Dengan token terbaru, penolakan berarti entri email ini sudah ada (rules melarang menimpa).
+    if ((err as { code?: string })?.code?.endsWith('permission-denied')) {
+      throw new Error(
+        `${email} sudah ada di daftar staf, jadi tidak perlu didaftarkan lagi. Minta pemiliknya membuat akun sebagai Asprak (atau menekan "Saya sudah verifikasi · Lanjutkan" bila sudah mendaftar), lalu tugaskan ke Lab.`,
+      );
+    }
+    throw err;
+  }
+  return email;
 }
 
 /**

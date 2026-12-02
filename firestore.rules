@@ -77,7 +77,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /staf_terdaftar/{email} { allow read, write: if false; }
+    // ---------- staf_terdaftar/{email}: daftar putih staf ----------
+    // Admin (Console/Admin SDK) mengelola semua entri. Aslab hanya boleh MENAMBAH entri baru
+    // berperan 'asprak' supaya calon Asprak bisa mendaftar akun. Aslab tidak bisa menambah Aslab,
+    // tidak bisa menimpa/menghapus entri yang sudah ada, dan tidak bisa membaca daftar ini.
+    match /staf_terdaftar/{email} {
+      allow read: if false;
+      allow create: if isAslab()
+        && email == email.lower()
+        && email.matches('^[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+$') && email.size() <= 120
+        && request.resource.data.keys().hasOnly(['email', 'role', 'didaftarkanOleh', 'createdAt'])
+        && request.resource.data.email == email
+        && request.resource.data.role == 'asprak'
+        && request.resource.data.didaftarkanOleh == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
 
     // ---------- Data praktikum (SRS-008) ----------
     function kelasPath(kelas) {
