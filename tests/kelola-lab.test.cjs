@@ -191,6 +191,29 @@ test('simpanLabPraktikum creates and updates Lab + physical room, enforcing Asla
   );
 });
 
+test('simpanLabPraktikum menolak kode Lab ganda milik Aslab yang sama', async () => {
+  const classId = await simpanLabPraktikum(null, validLabInput());
+
+  // Lab baru dengan kode sama (beda huruf besar/kecil & spasi) ditolak.
+  await assert.rejects(simpanLabPraktikum(null, validLabInput()), /sudah dipakai oleh Lab A/);
+  await assert.rejects(simpanLabPraktikum(null, validLabInput({ kode: ' bd-a ' })), /sudah dipakai/);
+  const jumlahLab = () => [...documents.keys()].filter((k) => /^classes\/[^/]+$/.test(k)).length;
+  assert.equal(jumlahLab(), 1);
+
+  // Mengubah Lab itu sendiri dengan kode yang sama tetap boleh.
+  await simpanLabPraktikum(classId, validLabInput({ namaLab: 'Lab A Baru' }));
+  assert.equal(documents.get(`classes/${classId}`).namaLab, 'Lab A Baru');
+
+  // Mengganti kode menjadi kode Lab lain ditolak.
+  const lainId = await simpanLabPraktikum(null, validLabInput({ kode: 'BD-B', namaLab: 'Lab B' }));
+  await assert.rejects(simpanLabPraktikum(lainId, validLabInput({ kode: 'BD-A' })), /sudah dipakai/);
+
+  // Aslab lain boleh memakai kode yang sama untuk Lab miliknya.
+  user = { uid: 'aslab2' };
+  await simpanLabPraktikum(null, validLabInput());
+  assert.equal(jumlahLab(), 3);
+});
+
 test('hapusLabPraktikum blocks deletion if Lab has participants or running/saved sessions, otherwise cleans up', async () => {
   const classId = await simpanLabPraktikum(null, validLabInput());
 
