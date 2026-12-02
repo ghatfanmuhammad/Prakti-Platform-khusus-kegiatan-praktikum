@@ -255,8 +255,7 @@ service cloud.firestore {
       let d = request.resource.data;
       let before = resource.data;
       let diff = d.diff(before).affectedKeys();
-      return before.asistenId == request.auth.uid
-        && ((before.status == 'belum_dibuka' && d.status == 'dibuka'
+      return ((before.status == 'belum_dibuka' && d.status == 'dibuka'
             && diff.hasOnly(['status', 'topik', 'updatedAt'])
             && getAfter(kodePath(kelas, sesi)).data.classId == kelas)
           || (before.status == 'dibuka' && d.status == 'ditutup'
@@ -385,11 +384,9 @@ service cloud.firestore {
         && id == request.resource.data.classId + '~' + request.resource.data.sesiId
         && request.resource.data.kode is string && request.resource.data.kode.matches('^[0-9]{4}$')
         && get(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.status == 'belum_dibuka'
-        && getAfter(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.status == 'dibuka'
-        && getAfter(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.asistenId == request.auth.uid;
+        && getAfter(sesiPath(request.resource.data.classId, request.resource.data.sesiId)).data.status == 'dibuka';
       allow delete: if mengampu(resource.data.classId)
-        && getAfter(sesiPath(resource.data.classId, resource.data.sesiId)).data.status == 'ditutup'
-        && getAfter(sesiPath(resource.data.classId, resource.data.sesiId)).data.asistenId == request.auth.uid;
+        && getAfter(sesiPath(resource.data.classId, resource.data.sesiId)).data.status == 'ditutup';
     }
 
     // Coordinates are written atomically with the public attendance summary.

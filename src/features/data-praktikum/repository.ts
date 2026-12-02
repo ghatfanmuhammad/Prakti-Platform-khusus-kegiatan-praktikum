@@ -138,8 +138,6 @@ export async function saveRecord(
     const classSnapshot = await tx.get(parent);
     const current = await tx.get(ref);
     if (!classSnapshot.exists()) throw new Error('Kelas sudah dihapus. Muat ulang daftar.');
-    if (classSnapshot.data()?.aslabUid && classSnapshot.data()?.aslabUid !== user.uid)
-      throw new Error('Anda hanya dapat mengelola Lab milik Anda sendiri.');
     if (recordId && !current.exists()) throw new Error('Data sudah dihapus. Muat ulang daftar.');
     if (!recordId && current.exists()) throw new Error('Peserta sudah terdaftar di kelas ini.');
     if (kind === 'peserta') {
@@ -240,8 +238,6 @@ export async function deleteRecord(kind: Kind, classId: string | null, id: strin
     const parent = doc(db, 'classes', classId!);
     const classSnapshot = await tx.get(parent);
     if (!classSnapshot.exists()) throw new Error('Kelas sudah tidak tersedia.');
-    if (classSnapshot.data()?.aslabUid && classSnapshot.data()?.aslabUid !== user.uid)
-      throw new Error('Anda hanya dapat mengelola Lab milik Anda sendiri.');
     if (kind === 'peserta' && current.data().classId !== classId)
       throw new Error('Peserta tidak terdaftar di kelas ini.');
     if (kind === 'jadwal' && current.data().sessionCount > 0)
@@ -288,7 +284,6 @@ export async function changeSessionStatus(
     const current = await tx.get(ref);
     if (!current.exists()) throw new Error('Sesi sudah dihapus.');
     const session = current.data() as PracticumSession;
-    if (session.asistenId !== user.uid) throw new Error('Sesi ini diampu asprak lain.');
     assertTransition(session.status, next);
     tx.update(ref, {
       status: next,
