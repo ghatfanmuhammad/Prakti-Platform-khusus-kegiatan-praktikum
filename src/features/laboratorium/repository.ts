@@ -43,6 +43,24 @@ export function formatLabError(error: unknown): string {
   return 'Terjadi kesalahan pada data laboratorium. Coba lagi.';
 }
 
+/**
+ * Kode Lab harus unik di antara Lab milik Aslab yang sama (huruf besar/kecil dan spasi diabaikan),
+ * supaya Lab yang sama tidak terbuat dua kali (mis. impor CSV disimpan ulang).
+ */
+async function pastikanKodeLabUnik(aslabUid: string, kode: string, kecualiId: string | null) {
+  const snap = await getDocs(
+    query(collection(db, CLASSES_COLLECTION), where('aslabUid', '==', aslabUid)),
+  );
+  const target = kode.trim().toLowerCase();
+  const bentrok = snap.docs.find(
+    (d) => d.id !== kecualiId && String(d.data().kode ?? '').trim().toLowerCase() === target,
+  );
+  if (bentrok) {
+    const nama = String(bentrok.data().namaLab ?? '').trim() || 'Lab lain';
+    throw new Error(`Kode Lab "${kode.trim()}" sudah dipakai oleh ${nama}. Gunakan kode lain.`);
+  }
+}
+
 async function assertAslab(tx: Transaction, uid: string) {
   const userSnap = await tx.get(doc(db, 'users', uid));
   if (userSnap.data()?.role !== 'aslab') {
@@ -118,6 +136,7 @@ export async function simpanLabPraktikum(
   const user = auth.currentUser;
   if (!user) throw new Error('Sesi login berakhir. Silakan masuk kembali.');
   const data = validateLabPraktikum(values);
+  await pastikanKodeLabUnik(user.uid, data.kode, id);
 
   const scheduleSnap = id
     ? await getDocs(collection(db, CLASSES_COLLECTION, id, 'schedules'))

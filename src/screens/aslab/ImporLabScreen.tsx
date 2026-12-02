@@ -180,6 +180,7 @@ export function ImporLabScreen({ navigation }: { navigation: any }) {
     setPesan(null);
     let berhasil = 0;
     const galatBaris: { nomorBaris: number; pesan: string }[] = [];
+    const tersimpan = new Set<string>();
 
     for (const row of targetRows) {
       try {
@@ -188,6 +189,7 @@ export function ImporLabScreen({ navigation }: { navigation: any }) {
           namaPraktikum: mataKuliah.trim(),
         });
         berhasil += 1;
+        tersimpan.add(row.id);
       } catch (err) {
         galatBaris.push({
           nomorBaris: row.nomorBaris,
@@ -196,6 +198,8 @@ export function ImporLabScreen({ navigation }: { navigation: any }) {
       }
     }
 
+    // Baris yang sudah tersimpan dikeluarkan dari tinjauan agar tidak tersimpan dua kali.
+    setRows((prev) => prev.filter((r) => !tersimpan.has(r.id)));
     setHasilSimpan({
       berhasil,
       dilewati,
