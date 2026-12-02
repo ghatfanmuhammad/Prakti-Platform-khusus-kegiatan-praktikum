@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { fotoProfilAkunIni } from '../features/profil/fotoProfil';
 import { colors, radius, spacing, typography } from '../theme';
 
 interface Props {
@@ -11,10 +12,15 @@ interface Props {
 }
 
 export function ProfileCard({ nama, highlight, detail }: Props) {
+  const foto = fotoProfilAkunIni();
   return (
     <View style={styles.card}>
       <View style={styles.avatar}>
-        <Ionicons name="person-outline" size={28} color="#E8EBFA" />
+        {foto ? (
+          <Image source={foto} style={styles.foto} accessibilityLabel={`Foto profil ${nama}`} />
+        ) : (
+          <Ionicons name="person-outline" size={28} color="#E8EBFA" />
+        )}
       </View>
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={2}>
@@ -43,7 +49,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.lg,
+    overflow: 'hidden',
   },
+  foto: { width: '100%', height: '100%' },
   text: { flex: 1 },
   name: { fontSize: 17, lineHeight: 22, fontWeight: '700', color: colors.textOnNavy },
   highlight: { ...typography.captionBold, color: colors.accent, marginTop: 2 },

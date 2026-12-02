@@ -4,6 +4,7 @@ import {
   deleteUser,
   onIdTokenChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   reload,
   signInWithEmailAndPassword,
   signOut,
@@ -56,7 +57,9 @@ export function formatAuthError(errorCode: string, context?: { role?: UserRole }
     case 'auth/invalid-credential':
       return 'Email atau kata sandi salah.';
     case 'auth/email-already-in-use':
-      return 'Email sudah terdaftar. Silakan login.';
+      return 'Email ini sudah dipakai dengan kata sandi lain. Silakan masuk, atau gunakan Lupa kata sandi.';
+    case 'app/account-exists':
+      return 'Akun dengan email ini sudah lengkap. Silakan masuk.';
     case 'auth/weak-password':
       return 'Kata sandi terlalu lemah (minimal 6 karakter).';
     case 'auth/too-many-requests':
@@ -65,15 +68,17 @@ export function formatAuthError(errorCode: string, context?: { role?: UserRole }
     case 'unavailable':
       return 'Gagal terhubung ke internet. Periksa koneksi Anda.';
     case 'permission-denied':
-      return context?.role && context.role !== 'praktikan'
-        ? `Email dan peran ${ROLE_LABELS[context.role]} tidak cocok dengan daftar staf. Hubungi koordinator.`
+      if (context?.role === 'asprak')
+        return 'Email ini belum didaftarkan sebagai Asprak. Minta Aslab mendaftarkannya di menu Impor Asprak, lalu tekan Lanjutkan lagi.';
+      return context?.role === 'aslab'
+        ? `Email ini belum terdaftar sebagai ${ROLE_LABELS.aslab}. Hubungi koordinator untuk didaftarkan, lalu tekan Lanjutkan lagi.`
         : 'Akses ditolak. Data pendaftaran tidak valid.';
     case 'app/role-needs-migration':
       return 'Peran akun lama belum dimigrasikan. Hubungi koordinator; akun dan data Anda tetap tersimpan.';
     case 'app/email-verification-required':
       return 'Verifikasi email staf dahulu, lalu tekan Saya sudah verifikasi. Akun dan data tetap tersimpan.';
     case PROFILE_NOT_FOUND:
-      return 'Profil akun tidak ditemukan. Silakan daftar ulang atau hubungi koordinator.';
+      return 'Pendaftaran akun ini belum selesai. Buka Buat Akun lalu daftar lagi dengan email dan kata sandi yang sama.';
     default:
       return 'Terjadi kesalahan autentikasi. Silakan coba lagi.';
   }
@@ -124,26 +129,61 @@ export async function completeStaffRegistration(fallback?: { name: string; role:
   if (!draft || !isRole(draft.role) || draft.role === 'praktikan' || !draft.name.trim() || !draft.nimOrCode.trim())
     throw new AppAuthError('app/profile-not-found', 'Lengkapi nama, kode, dan peran staf untuk melanjutkan.');
   const profile: UserProfile = { uid: user.uid, email: user.email ?? '', name: draft.name.trim(), role: draft.role, nimOrCode: draft.nimOrCode.trim() };
-  await setDoc(doc(db, 'users', user.uid), { ...profile, createdAt: serverTimestamp() });
+  try {
+    await setDoc(doc(db, 'users', user.uid), { ...profile, createdAt: serverTimestamp() });
+  } catch (error) {
+    // Sertakan peran yang diminta agar pesan penolakan daftar putih menyebut peran yang benar.
+    if (error && typeof error === 'object') Object.assign(error, { role: draft.role });
+    throw error;
+  }
   await AsyncStorage.removeItem(draftKey(user.uid));
   return profile;
 }
 
+/**
+ * Akun Auth yang sudah dibuat tetapi profilnya belum tersimpan (mis. staf yang belum masuk daftar putih,
+ * atau koneksi putus di tengah pendaftaran) dilanjutkan dengan email + kata sandi yang sama,
+ * alih-alih berhenti di pesan "Email sudah terdaftar".
+ */
+async function akunAuthUntukDaftar(email: string, pass: string): Promise<{ user: User; baru: boolean }> {
+  try {
+    return { user: (await createUserWithEmailAndPassword(auth, email, pass)).user, baru: true };
+  } catch (error) {
+    if ((error as { code?: string })?.code !== 'auth/email-already-in-use') throw error;
+    let user: User;
+    try {
+      user = (await signInWithEmailAndPassword(auth, email, pass)).user;
+    } catch {
+      throw new AppAuthError('auth/email-already-in-use', 'Email sudah dipakai dengan kata sandi lain.');
+    }
+    if (await getUserProfile(user.uid)) {
+      await signOut(auth);
+      throw new AppAuthError('app/account-exists', 'Akun sudah lengkap. Silakan masuk.');
+    }
+    return { user, baru: false };
+  }
+}
+
 export async function registerUser(email: string, pass: string, name: string, role: UserRole, nimOrCode: string): Promise<UserProfile> {
   if (!isRole(role)) throw new AppAuthError('permission-denied', 'Peran tidak valid.');
-  const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), pass);
-  const profile: UserProfile = { uid: cred.user.uid, email: cred.user.email ?? email.trim().toLowerCase(), name: name.trim(), role, nimOrCode: nimOrCode.trim() };
+  const { user, baru } = await akunAuthUntukDaftar(email.trim().toLowerCase(), pass);
+  const profile: UserProfile = { uid: user.uid, email: user.email ?? email.trim().toLowerCase(), name: name.trim(), role, nimOrCode: nimOrCode.trim() };
   if (role !== 'praktikan') {
     await AsyncStorage.setItem(draftKey(profile.uid), JSON.stringify(profile));
-    await sendEmailVerification(cred.user);
+    // Akun lama yang emailnya sudah terverifikasi langsung dilanjutkan; rules tetap memeriksa daftar putih.
+    if (!baru && user.emailVerified) return completeStaffRegistration();
+    await sendEmailVerification(user);
     throw new AppAuthError('app/email-verification-required', 'Verifikasi email sebelum melanjutkan registrasi staf.');
   }
   try {
     await setDoc(doc(db, 'users', profile.uid), { ...profile, createdAt: serverTimestamp() });
   } catch (error) {
-    await deleteUser(cred.user).catch(() => signOut(auth));
+    // Akun baru dibersihkan; akun lama cukup dikeluarkan agar bisa dicoba lagi.
+    if (baru) await deleteUser(user).catch(() => signOut(auth));
+    else await signOut(auth);
     throw error;
   }
+  await AsyncStorage.removeItem(draftKey(profile.uid));
   return profile;
 }
 
@@ -151,6 +191,11 @@ export async function loginUser(email: string, pass: string): Promise<UserProfil
   const { user } = await signInWithEmailAndPassword(auth, email.trim(), pass);
   const profile = await getUserProfile(user.uid);
   if (!profile) {
+    // Tanpa draf pendaftaran di perangkat ini, peran yang diminta tidak diketahui: arahkan ke Buat Akun.
+    if (!(await AsyncStorage.getItem(draftKey(user.uid)))) {
+      await signOut(auth);
+      throw new AppAuthError(PROFILE_NOT_FOUND, 'Pendaftaran belum selesai.');
+    }
     if (!user.emailVerified) throw new AppAuthError('app/email-verification-required', 'Lanjutkan verifikasi email.');
     return completeStaffRegistration();
   }
@@ -161,6 +206,11 @@ export async function loginUser(email: string, pass: string): Promise<UserProfil
   if (profile.role !== 'praktikan' && !user.emailVerified)
     throw new AppAuthError('app/email-verification-required', 'Verifikasi kepemilikan email staf.');
   return profile;
+}
+
+/** Mengirim tautan atur ulang kata sandi ke email pengguna. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim().toLowerCase());
 }
 
 /**

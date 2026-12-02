@@ -1,13 +1,14 @@
 /**
- * [SRS-027/028/029] Kontrak data denda & pembayaran yang dipakai bersama aplikasi dan Cloud Functions.
- * Modul ini murni (tanpa Firebase/Expo) agar bisa diimpor server dan diuji langsung.
+ * [SRS-027/028/029] Kontrak data denda & pembayaran yang dipakai bersama aplikasi dan kode server lama.
+ * Modul ini murni (tanpa Firebase/Expo) agar bisa diimpor dan diuji langsung.
  *
  * denda/{dendaId}
- *   Dibuat server oleh SRS-025 (satu dokumen per kejadian terlambat). ID yang disarankan sama dengan
+ *   Dibuat saat klasifikasi presensi SRS-025 (satu dokumen per kejadian terlambat). ID-nya sama dengan
  *   ID presensi `${classId}~${sessionId}~${praktikanId}` sehingga satu keterlambatan = satu tagihan.
  *
  * pembayaran/{orderId}
- *   Dibuat dan diubah HANYA oleh server (buatTransaksi & midtransNotifikasi). Aplikasi hanya membaca.
+ *   Pembayaran manual: diajukan praktikan (pending) lalu dikonfirmasi Aslab (success/failed).
+ *   Setiap transisi diperiksa Security Rules (lihat services/pembayaranService.ts).
  */
 
 export type StatusDenda = 'belum_dibayar' | 'pending' | 'lunas' | 'gagal' | 'dibebaskan';
@@ -28,7 +29,7 @@ export interface Denda {
   /** Rupiah, bilangan bulat. */
   nominal: number;
   status: StatusDenda;
-  /** Order Midtrans terakhir yang dibuat untuk denda ini. */
+  /** Order pembayaran terakhir (pengajuan praktikan atau konfirmasi Aslab) untuk denda ini. */
   orderIdTerakhir?: string | null;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -38,6 +39,8 @@ export interface Pembayaran {
   orderId: string;
   dendaId: string;
   praktikanId: string;
+  /** Lab pemilik tagihan; dipakai Security Rules agar Aslab pemilik Lab dapat mengonfirmasi. */
+  classId?: string;
   sesiNama: string;
   /** Tanggal tagihan (tanggal sesi), YYYY-MM-DD. */
   tanggalTagihan: string;
@@ -68,7 +71,7 @@ export const DENDA_BISA_DIBAYAR: readonly StatusDenda[] = ['belum_dibayar', 'gag
 
 export const LABEL_DENDA: Record<StatusDenda, string> = {
   belum_dibayar: 'Belum dibayar',
-  pending: 'Menunggu pembayaran',
+  pending: 'Menunggu konfirmasi',
   lunas: 'Lunas',
   gagal: 'Gagal',
   dibebaskan: 'Dibebaskan',

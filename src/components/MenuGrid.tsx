@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '../theme';
 import { Card } from './Card';
+import { DuoIcon } from './DuoIcon';
 import type { IconName } from './icons';
 
 export interface MenuItem {
@@ -12,12 +12,12 @@ export interface MenuItem {
   onPress: () => void;
 }
 
-/** Maksimal menu per baris; lebih dari ini akan turun ke baris berikutnya. */
+/** Bawaan maksimal menu per baris; lebih dari ini akan turun ke baris berikutnya. */
 const MAKS_KOLOM = 4;
 
-/** Kisi menu ubin ikon (hingga 4 kolom sejajar), gaya beranda aplikasi kampus. */
-export function MenuGrid({ items }: { items: MenuItem[] }) {
-  const kolom = Math.max(1, Math.min(items.length, MAKS_KOLOM));
+/** Kisi menu ubin ikon (bawaan hingga 4 kolom sejajar), gaya beranda aplikasi kampus. */
+export function MenuGrid({ items, maksKolom = MAKS_KOLOM }: { items: MenuItem[]; maksKolom?: number }) {
+  const kolom = Math.max(1, Math.min(items.length, maksKolom));
   const lebar = `${100 / kolom}%` as const;
 
   return (
@@ -32,7 +32,7 @@ export function MenuGrid({ items }: { items: MenuItem[] }) {
             style={({ pressed }) => [styles.item, { width: lebar }, pressed && styles.pressed]}
           >
             <View style={styles.tile}>
-              <Ionicons name={item.icon} size={22} color={colors.navy} />
+              <DuoIcon name={item.icon} />
             </View>
             <Text style={styles.label}>{item.label}</Text>
           </Pressable>

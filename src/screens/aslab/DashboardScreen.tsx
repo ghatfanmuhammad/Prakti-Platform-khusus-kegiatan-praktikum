@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
+import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -8,11 +9,13 @@ import { LoadingState } from '../../components/LoadingState';
 import { FilterChips } from '../../components/FilterChips';
 import { StatusPill } from '../../components/StatusPill';
 import { StatusBadge } from '../../components/StatusBadge';
+import { useToast } from '../../components/Toast';
 import { useCurrentAslab, usePrakti } from '../../context/PraktiContext';
 import { useLaboratorium } from '../../features/laboratorium/hooks';
 import { useDashboard } from '../../features/dashboard/useDashboard';
 import { ringkasDashboard, waktuDokumen, type PeriodeDashboard } from '../../features/dashboard/ringkasan';
-import { LABEL_DENDA, formatRupiah } from '../../features/pembayaran/kontrak';
+import { LABEL_DENDA, formatRupiah, type Denda } from '../../features/pembayaran/kontrak';
+import { formatPembayaranError, konfirmasiPembayaran } from '../../services/pembayaranService';
 import type { ScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 import type { Sesi } from '../../types';
@@ -25,12 +28,35 @@ export function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>) {
   const [periode, setPeriode] = useState<PeriodeDashboard>('hari');
   const [retry, setRetry] = useState(0);
   const [sekarang, setSekarang] = useState(()=>Date.now());
+  const [diproses, setDiproses] = useState<string | null>(null);
+  const toast = useToast();
   useEffect(()=>{ const timer=setInterval(()=>setSekarang(Date.now()),30000);return()=>clearInterval(timer); },[]);
   const rooms = useLaboratorium(!practicum);
   const owned = practicum?.classes.data.filter(c=>c.aslabUid === aslab?.id) ?? [];
   const data = useDashboard(practicum ? aslab?.id : undefined, owned.map(c=>c.id), retry);
   if (!aslab) return null;
   const muatUlang = () => { retryPracticum(); rooms.retry(); setRetry(n=>n+1); };
+  const nama = new Map((practicum?.participants.data ?? []).map(p=>[p.uid, p.nama]));
+  const menunggu = data.denda.data.filter(d=>d.status==='pending');
+  // [SRS-028] Konfirmasi pembayaran manual oleh Aslab pemilik Lab (pengganti webhook Midtrans).
+  async function putuskan(d: Denda, keputusan: 'lunas' | 'tolak') {
+    if (diproses) return;
+    setDiproses(d.id);
+    try {
+      await konfirmasiPembayaran(d.id, keputusan);
+      toast.show(keputusan === 'lunas' ? 'Tagihan ditandai lunas.' : 'Pengajuan pembayaran ditolak.', keputusan === 'lunas' ? 'success' : 'info');
+    } catch (err) {
+      toast.show(formatPembayaranError(err), 'error');
+    } finally {
+      setDiproses(null);
+    }
+  }
+  const tombolDenda = (d: Denda) => d.status==='pending' ? <View style={styles.actions}>
+      <Button label={diproses===d.id?'Memproses...':'Terima'} icon="checkmark-circle-outline" disabled={diproses!==null} onPress={()=>void putuskan(d,'lunas')} style={styles.action} />
+      <Button label="Tolak" icon="close-circle-outline" variant="outline" disabled={diproses!==null} onPress={()=>void putuskan(d,'tolak')} style={styles.action} />
+    </View> : d.status==='belum_dibayar' || d.status==='gagal'
+    ? <Button label={diproses===d.id?'Memproses...':'Tandai lunas (dibayar tunai)'} icon="cash-outline" variant="outline" disabled={diproses!==null} onPress={()=>void putuskan(d,'lunas')} />
+    : null;
   const error = practicum?.error ?? practicum?.participants.error ?? rooms.error ?? data.denda.error ?? data.pindah.error;
   const loading = practicum?.loading || practicum?.participants.loading || rooms.loading || data.denda.loading || data.pindah.loading;
   const waktuKegiatan: Record<string, number> = {};
@@ -46,7 +72,7 @@ export function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>) {
       <EmptyState icon="business-outline" title="Belum ada Lab" description="Dashboard menampilkan data Firebase Lab milik Anda. Tambahkan Lab melalui Kelola Lab." /> :
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.stats}><Card style={styles.stat}><Text style={styles.number}>{ringkas.jumlahLab}</Text><Text style={styles.meta}>Lab saya</Text></Card>
-          <Card style={styles.stat}><Text style={styles.number}>{ringkas.jumlahPraktikan}</Text><Text style={styles.meta}>Praktikan unik</Text></Card></View>
+          <Card style={styles.stat}><Text style={styles.number}>{ringkas.jumlahPraktikan}</Text><Text style={styles.meta}>Total praktikan</Text></Card></View>
         <Text style={styles.title}>Status dan jadwal Lab</Text>
         {ringkas.labs.map(lab=><Card key={lab.id} style={styles.card}>
           <Text style={styles.title}>{lab.namaLab ?? lab.kode} · {lab.namaPraktikum}</Text>
@@ -67,14 +93,20 @@ export function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>) {
         {!ringkas.kegiatan.length ? <EmptyState icon="time-outline" title="Belum ada kegiatan pada periode ini" /> : ringkas.kegiatan.slice(0,50).map(k=><Card key={k.id} style={styles.card}>
           <Text style={styles.body}>{k.judul}</Text><Text style={styles.meta}>{k.detail}</Text><Text style={styles.meta}>{new Date(k.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB</Text>
         </Card>)}
+        <Text style={styles.title}>Menunggu konfirmasi pembayaran</Text>
+        {!menunggu.length ? <Text style={styles.meta}>Tidak ada pengajuan pembayaran yang menunggu.</Text> : menunggu.map(d=><Card key={d.id} style={styles.card}>
+          <Text style={styles.body}>{nama.get(d.praktikanId) ?? d.praktikanId}</Text><Text style={styles.meta}>{d.sesiNama} · {d.tanggal} · terlambat {d.menitTerlambat} menit</Text>
+          <Text style={styles.body}>{formatRupiah(d.nominal)}</Text>{tombolDenda(d)}
+        </Card>)}
         <Text style={styles.title}>Riwayat denda</Text>{ringkas.denda.length > 50 && <Text style={styles.meta}>Menampilkan 50 tagihan terbaru; total mencakup seluruh periode.</Text>}
         <Card style={styles.card}><Text style={styles.body}>Belum lunas: {formatRupiah(ringkas.keuangan.belumLunas)}</Text>
           <Text style={styles.meta}>Lunas: {formatRupiah(ringkas.keuangan.lunas)}</Text><Text style={styles.meta}>Dibebaskan: {formatRupiah(ringkas.keuangan.dibebaskan)}</Text></Card>
         {!ringkas.denda.length ? <EmptyState icon="receipt-outline" title="Belum ada denda pada periode ini" /> : ringkas.denda.slice(0,50).map(d=><Card key={d.id} style={styles.card}>
-          <Text style={styles.body}>{d.sesiNama}</Text><Text style={styles.meta}>{d.tanggal} · {d.praktikanId} · {d.menitTerlambat} menit</Text><Text style={styles.body}>{formatRupiah(d.nominal)}</Text>
+          <Text style={styles.body}>{d.sesiNama}</Text><Text style={styles.meta}>{d.tanggal} · {nama.get(d.praktikanId) ?? d.praktikanId} · {d.menitTerlambat} menit</Text><Text style={styles.body}>{formatRupiah(d.nominal)}</Text>
           <StatusBadge label={LABEL_DENDA[d.status]} tone={d.status==='lunas'?'success':d.status==='dibebaskan'?'neutral':d.status==='gagal'?'danger':'warning'} />
+          {d.status!=='pending' && tombolDenda(d)}
         </Card>)}
       </ScrollView>}
   </View>;
 }
-const styles=StyleSheet.create({root:{flex:1,backgroundColor:colors.background},content:{padding:spacing.lg,gap:spacing.md,paddingBottom:spacing.xl},stats:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},stat:{flexGrow:1,flexBasis:130},number:{...typography.display,color:colors.navy},title:{...typography.subtitle,color:colors.textPrimary},body:{...typography.bodyBold,color:colors.textPrimary},meta:{...typography.caption,color:colors.textSecondary},card:{gap:spacing.sm},activity:{gap:spacing.xs,paddingTop:spacing.sm}});
+const styles=StyleSheet.create({root:{flex:1,backgroundColor:colors.background},content:{padding:spacing.lg,gap:spacing.md,paddingBottom:spacing.xl},stats:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},stat:{flexGrow:1,flexBasis:130},number:{...typography.display,color:colors.navy},title:{...typography.subtitle,color:colors.textPrimary},body:{...typography.bodyBold,color:colors.textPrimary},meta:{...typography.caption,color:colors.textSecondary},card:{gap:spacing.sm},actions:{flexDirection:'row',gap:spacing.sm},action:{flex:1},activity:{gap:spacing.xs,paddingTop:spacing.sm}});

@@ -151,7 +151,7 @@ after(async () => {
 const options = {
   skip: !address && 'Set FIRESTORE_EMULATOR_HOST to run real rules checks',
 };
-test('four notification events commit to Firestore and target only class members or the permit owner', options, async () => {
+test('server dispatcher stays scoped; app commits the four notification events and notifies locally without the push server', options, async () => {
   const require = createRequire(import.meta.url);
   const load = require('./helpers/load-typescript.cjs');
   const admin = client('owner');
@@ -203,30 +203,24 @@ test('four notification events commit to Firestore and target only class members
     const opened = await api.bukaSesiDenganNotifikasi({ id: 'own~notify', classId: 'own', sessionId: 'notify',
       praktikum: 'Basis Data', kelas: 'OWN', tanggal: session.tanggal, mulai: '08:00', selesai: '10:00', ruang: 'Lab 1', topik: null }, null);
     assert.equal((await getDoc(sessionRef)).data().status, 'dibuka');
-    assert.equal(opened.terkirim, 1);
-    assert.equal(sent.at(-1).data.jenis, 'sesi_dibuka');
+    // Tanpa Cloud Functions: aplikasi praktikan menampilkan notifikasi lokal dari perubahan data.
+    assert.equal(opened.lokal, true);
     const scheduleRef = doc(assistant, 'classes/own/schedules/schedule');
     const before = (await getDoc(scheduleRef)).data();
     const changed = await api.simpanDenganNotifikasi({ kind: 'jadwal', classId: 'own', record: { id: 'schedule', ...before } },
       { ...before, ruangan: 'Lab Baru', labId: 'lab-new' }, []);
     assert.equal((await getDoc(scheduleRef)).data().ruangan, 'Lab Baru');
-    assert.equal(changed.notifikasi.terkirim, 1);
-    assert.equal(sent.at(-1).data.jenis, 'jadwal_berubah');
+    assert.equal(changed.notifikasi.lokal, true);
     for (const status of ['Disetujui', 'Ditolak']) {
       const izinId = `notify-${status}`;
       const permit = doc(admin, 'izin', izinId);
       await setDoc(permit, { praktikanId: 'student', sesiNama: 'Basis Data OWN', sesiId: 'own~notify', status: 'Menunggu' });
       const result = await api.periksaIzinDenganNotifikasi(izinId, status, { uid: 'assistant', nama: 'Asisten' });
       assert.equal((await getDoc(permit)).data().status, status);
-      assert.equal(result.terkirim, 1);
-      assert.equal(sent.at(-1).data.izinId, izinId);
-      const count = sent.length;
+      assert.equal(result.lokal, true);
       await assert.rejects(api.periksaIzinDenganNotifikasi(izinId, status, { uid: 'assistant', nama: 'Asisten' }));
-      assert.equal(sent.length, count, 'rejected duplicate decision sends no push');
     }
-    assert.equal(sent.length, 4);
-    assert.deepEqual(sent.map((p) => p.to), Array(4).fill('ExpoPushToken[student]'));
-    assert.deepEqual(sent.map((p) => p.title), ['Sesi praktikum dibuka', 'Jadwal praktikum berubah', 'Izin disetujui', 'Izin ditolak']);
+    assert.equal(sent.length, 0, 'app never calls the Expo push server directly');
   } finally {
     globalThis.fetch = previous;
     await setDoc(doc(admin, 'classes/own/schedules/schedule'), scheduleBefore);

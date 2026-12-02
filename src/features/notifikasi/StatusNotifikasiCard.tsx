@@ -18,9 +18,9 @@ interface Tampilan {
 function tampilan(status: StatusPush): Tampilan {
   switch (status.kind) {
     case 'memeriksa':
-      return { icon: 'notifications-outline', warna: colors.textSecondary, judul: 'Mendaftarkan notifikasi…', pesan: 'Menyiapkan perangkat untuk menerima pemberitahuan.' };
+      return { icon: 'notifications-outline', warna: colors.textSecondary, judul: 'Memeriksa notifikasi…', pesan: 'Menyiapkan perangkat untuk menampilkan pemberitahuan.' };
     case 'aktif':
-      return { icon: 'notifications', warna: colors.successText, judul: 'Notifikasi aktif', pesan: 'Kamu akan diberi tahu saat sesi dibuka, jadwal berubah, atau izin diputuskan.' };
+      return { icon: 'notifications', warna: colors.successText, judul: 'Notifikasi aktif', pesan: 'Kamu diberi tahu saat sesi dibuka, jadwal berubah, izin diputuskan, atau ada tagihan, selama PRAKTI terbuka atau berjalan di latar belakang.' };
     case 'izin_ditolak':
       return {
         icon: 'notifications-off-outline',
@@ -33,7 +33,7 @@ function tampilan(status: StatusPush): Tampilan {
     case 'tidak_didukung':
       return { icon: 'notifications-off-outline', warna: colors.textSecondary, judul: 'Notifikasi tidak tersedia', pesan: status.pesan };
     case 'gagal':
-      return { icon: 'alert-circle-outline', warna: colors.danger, judul: 'Perangkat belum terdaftar', pesan: status.pesan };
+      return { icon: 'alert-circle-outline', warna: colors.danger, judul: 'Notifikasi belum siap', pesan: status.pesan };
   }
 }
 

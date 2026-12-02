@@ -1,19 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cardShadow, colors, TOUCH_TARGET } from '../theme';
 import type { IconName } from './icons';
 
 export interface BottomBarItem {
+  key: string;
   label: string;
   icon: IconName;
   iconActive: IconName;
+  focused: boolean;
+  onPress: () => void;
 }
 
-type Props = BottomTabBarProps & {
-  /** Konfigurasi ikon per nama rute. */
-  items: Record<string, BottomBarItem>;
+type Props = {
+  items: BottomBarItem[];
   /** Bila diisi, tombol bulat melayang muncul di tengah (dipakai praktikan untuk presensi). */
   onCenterPress?: () => void;
 };
@@ -21,27 +23,20 @@ type Props = BottomTabBarProps & {
 const BAR_HEIGHT = 64;
 const CENTER_SIZE = 56;
 
-export function BottomBar({ state, navigation, insets, items, onCenterPress }: Props) {
+export function BottomBar({ items, onCenterPress }: Props) {
+  const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom }]}>
       <View style={[styles.row, { paddingHorizontal: onCenterPress ? 36 : 72 }]}>
-        {state.routes.map((route, index) => {
-          const item = items[route.name];
-          if (!item) return null;
-          const focused = state.index === index;
-
+        {items.map((item) => {
+          const { focused } = item;
           const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+            if (!focused) item.onPress();
           };
 
           return (
             <Pressable
-              key={route.key}
+              key={item.key}
               accessibilityRole="button"
               accessibilityLabel={item.label}
               accessibilityState={focused ? { selected: true } : {}}

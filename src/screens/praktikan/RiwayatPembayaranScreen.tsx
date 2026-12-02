@@ -16,6 +16,7 @@ import { formatTanggal } from '../../utils/date';
 type Props = ScreenProps<'RiwayatPembayaran'>;
 
 const METODE: Record<string, string> = {
+  manual: 'Dibayar ke Aslab',
   bank_transfer: 'Transfer bank (VA)',
   echannel: 'Mandiri Bill',
   qris: 'QRIS',

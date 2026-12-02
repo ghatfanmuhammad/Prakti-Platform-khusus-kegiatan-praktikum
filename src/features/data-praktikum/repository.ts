@@ -1,17 +1,21 @@
 import {
   collection,
   doc,
+  getDocs,
   onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   where,
   type DocumentData,
   type DocumentSnapshot,
   type Transaction,
 } from 'firebase/firestore';
 import { auth, db } from '../../services/firebase';
+import type { Role } from '../../types';
 import { buatKodeSesi } from '../../utils/code';
+import type { AkunPenggunaRingkas } from '../impor/pencocokan';
 import type {
   FormValues,
   Kind,
@@ -292,6 +296,54 @@ export async function changeSessionStatus(
       tx.delete(codeRef);
     }
   });
+}
+
+/** Mengambil daftar akun pengguna untuk pencocokan NIM/email/kode oleh Aslab (SRS-022 & SRS-023). */
+export async function ambilDaftarAkunPengguna(): Promise<AkunPenggunaRingkas[]> {
+  context();
+  // Rules hanya mengizinkan Aslab membaca daftar profil praktikan/asprak.
+  const snap = await getDocs(query(collection(db, 'users'), where('role', 'in', ['praktikan', 'asprak'])));
+  return snap.docs.map((item) => {
+    const d = item.data();
+    return {
+      uid: String(d.uid ?? item.id),
+      email: String(d.email ?? ''),
+      name: String(d.name ?? ''),
+      role: (d.role ?? 'praktikan') as Role,
+      nimOrCode: String(d.nimOrCode ?? ''),
+    };
+  });
+}
+
+/**
+ * Aslab menambahkan email calon Asprak ke daftar putih `staf_terdaftar` agar pemilik email
+ * dapat membuat akun berperan Asprak. Rules hanya mengizinkan entri BARU dengan role 'asprak'.
+ */
+export async function daftarkanEmailAsprak(emailMentah: string): Promise<string> {
+  const { user } = context();
+  const email = emailMentah.trim().toLowerCase();
+  if (!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(email) || email.length > 120) {
+    throw new Error('Format email tidak valid.');
+  }
+  // Token lama bisa belum membawa status email terverifikasi; rules butuh token terbaru.
+  await user.getIdToken(true);
+  try {
+    await setDoc(doc(db, 'staf_terdaftar', email), {
+      email,
+      role: 'asprak',
+      didaftarkanOleh: user.uid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Dengan token terbaru, penolakan berarti entri email ini sudah ada (rules melarang menimpa).
+    if ((err as { code?: string })?.code?.endsWith('permission-denied')) {
+      throw new Error(
+        `${email} sudah ada di daftar staf, jadi tidak perlu didaftarkan lagi. Minta pemiliknya membuat akun sebagai Asprak (atau menekan "Saya sudah verifikasi · Lanjutkan" bila sudah mendaftar), lalu tugaskan ke Lab.`,
+      );
+    }
+    throw err;
+  }
+  return email;
 }
 
 /**

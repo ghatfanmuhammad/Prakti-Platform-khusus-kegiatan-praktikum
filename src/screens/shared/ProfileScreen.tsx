@@ -21,7 +21,7 @@ export function ProfileScreen() {
 
   const profil =
     currentUser.role !== 'praktikan'
-      ? { nama: currentUser.asisten.nama, highlight: currentUser.role === 'aslab' ? 'Aslab' : 'Asprak', detail: 'Laboratorium Komputer' }
+      ? { nama: currentUser.asisten.nama, highlight: currentUser.role === 'aslab' ? 'Asisten Lab' : 'Asprak', detail: 'Laboratorium Komputer' }
       : {
           nama: toTitleCase(currentUser.praktikan.nama),
           highlight: `NIM ${currentUser.praktikan.nim}`,

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "prakti-app",
+    "name": "PRAKTI",
     "slug": "prakti-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,7 +13,7 @@
       "package": "com.prakti.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

@@ -1,6 +1,6 @@
-import { cariAkunUntukImpor } from '../../services/pencarianAkunService';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -31,6 +31,8 @@ import {
   tambahAsprak,
 } from '../../features/data-praktikum/pengampu';
 import {
+  ambilDaftarAkunPengguna,
+  daftarkanEmailAsprak,
   subscribeRiwayatPindah,
 } from '../../features/data-praktikum/repository';
 import { DaftarTinjauan } from '../../features/impor/DaftarTinjauan';
@@ -94,7 +96,7 @@ export function ImporAsprakScreen({
     data: AkunPenggunaRingkas[];
     loading: boolean;
     error: string | null;
-  }>({ attempt: 0, data: [], loading: false, error: null });
+  }>({ attempt: 0, data: [], loading: true, error: null });
 
   const [pengampuList, setPengampuList] = useState<Pengampu[]>([]);
   const [pengampuError, setPengampuError] = useState<string | null>(null);
@@ -103,6 +105,9 @@ export function ImporAsprakScreen({
   // Single assign state
   const [singleEmail, setSingleEmail] = useState('');
   const [singleKode, setSingleKode] = useState('');
+
+  // Pendaftaran email calon Asprak ke daftar putih staf
+  const [daftarEmail, setDaftarEmail] = useState('');
 
   // Bulk CSV state
   const [fileName, setFileName] = useState<string | null>(null);
@@ -123,6 +128,39 @@ export function ImporAsprakScreen({
   const activeLab =
     labs.data.find((l) => l.id === chosenClassId) ?? labs.data[0] ?? null;
   const activeClassId = activeLab?.id ?? null;
+
+  useEffect(() => {
+    if (!aslab || isDemo) return;
+    let active = true;
+    ambilDaftarAkunPengguna()
+      .then((data) => {
+        if (active) setUsersState((prev) => ({ ...prev, data, loading: false, error: null }));
+      })
+      .catch((err) => {
+        if (active) {
+          setUsersState((prev) => ({ ...prev, loading: false, error: errorMessage(err) }));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [aslab, isDemo, usersState.attempt]);
+
+  // Muat ulang daftar akun (tanpa spinner layar penuh) setiap kali layar kembali difokus,
+  // supaya Asprak yang baru membuat akun langsung bisa ditemukan.
+  const fokusPertama = useRef(true);
+  const muatUlangAkun = useCallback(() => {
+    setUsersState((prev) => ({ ...prev, attempt: prev.attempt + 1 }));
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      if (fokusPertama.current) {
+        fokusPertama.current = false;
+        return;
+      }
+      muatUlangAkun();
+    }, [muatUlangAkun]),
+  );
 
   useEffect(() => {
     if (!activeClassId || isDemo) return;
@@ -181,17 +219,6 @@ export function ImporAsprakScreen({
     [usersState.data],
   );
 
-  const lookupKey = JSON.stringify([{email:singleEmail,code:singleKode}, ...rows.map(r=>({email:r.data.email,code:r.data.kodeAsprak})), ...(editingRow ? [{email:editingRow.data.email,code:editingRow.data.kodeAsprak}] : [])]);
-  useEffect(() => {
-    if (!aslab || isDemo || !activeClassId) return;
-    let active=true;
-    const timer=setTimeout(()=>{
-      cariAkunUntukImpor(activeClassId,'asprak',JSON.parse(lookupKey)).then(data=>{if(active) setUsersState(prev=>({...prev,data,loading:false,error:null}));})
-        .catch(err=>{if(active) setUsersState(prev=>({...prev,data:[],loading:false,error:errorMessage(err)}));});
-    },350);
-    return()=>{active=false;clearTimeout(timer);};
-  },[aslab,isDemo,activeClassId,lookupKey,usersState.attempt]);
-
   if (!aslab) return null;
 
   async function handleUnduhTemplate() {
@@ -221,18 +248,15 @@ export function ImporAsprakScreen({
       const file = await pilihFileCsv();
       if (!file) return;
       const parsed = parseCsv(file.content);
-      const source = petakanCsvAsprak(parsed.rows);
-      const accounts = isDemo ? usersState.data : await cariAkunUntukImpor(activeClassId, 'asprak', source.map(r=>({ email:r.data.email,code:r.data.kodeAsprak })));
-      setUsersState(prev=>({...prev,data:accounts,loading:false,error:null}));
-      const mapped = source.map((item) => ({
+      const mapped = petakanCsvAsprak(parsed.rows).map((item) => ({
         ...item,
-        data: lengkapiAsprak(item.data, accounts),
+        data: lengkapiAsprak(item.data, usersState.data),
       }));
       if (mapped.length === 0) {
         throw new Error('File CSV tidak memiliki baris data.');
       }
       setFileName(file.name);
-      setRows(buatBarisTinjauan(mapped, buatRevalidatorAsprak(accounts, existingUids)));
+      setRows(buatBarisTinjauan(mapped, revalidator));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca file CSV.');
     } finally {
@@ -264,6 +288,24 @@ export function ImporAsprakScreen({
       setSingleEmail('');
       setSingleKode('');
       setPesan(`${akun.name} (${akun.nimOrCode}) berhasil ditugaskan ke ${activeLab.namaLab}.`);
+    } catch (err) {
+      setErrorMsg(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDaftarkanEmail() {
+    setBusy(true);
+    setErrorMsg(null);
+    setPesan(null);
+    try {
+      const email = await daftarkanEmailAsprak(daftarEmail);
+      setDaftarEmail('');
+      setSingleEmail(email);
+      setPesan(
+        `${email} sudah didaftarkan. Minta pemilik email membuat akun sebagai Asprak dan memverifikasi emailnya, lalu tugaskan ke Lab di bawah.`,
+      );
     } catch (err) {
       setErrorMsg(errorMessage(err));
     } finally {
@@ -372,20 +414,20 @@ export function ImporAsprakScreen({
       <AppHeader subtitle="Asprak Pengampu Lab" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {labs.loading ? (
+        {labs.loading || (!isDemo && usersState.loading) ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={colors.navy} />
             <Text style={styles.helper}>Memuat data Lab dan daftar akun…</Text>
           </View>
-        ) : labs.error ? (
+        ) : labs.error || usersState.error ? (
           <Card style={styles.card}>
-            <Text style={styles.errorText}>{labs.error}</Text>
+            <Text style={styles.errorText}>{labs.error ?? usersState.error}</Text>
             <Button
               label="Coba Lagi"
               variant="outline"
               onPress={() => {
                 labs.retry();
-                setUsersState((prev) => ({ ...prev, attempt: prev.attempt + 1, loading: false }));
+                setUsersState((prev) => ({ ...prev, attempt: prev.attempt + 1, loading: true }));
               }}
             />
           </Card>
@@ -527,6 +569,34 @@ export function ImporAsprakScreen({
                 </Card>
               </View>
             ) : tab === 'single' ? (
+              <View style={styles.section}>
+              <Card style={styles.card}>
+                <Text style={styles.sectionTitle}>Daftarkan Email Asprak Baru</Text>
+                <Text style={styles.helper}>
+                  Untuk calon Asprak yang belum punya akun. Setelah emailnya didaftarkan, pemilik
+                  email bisa membuat akun berperan Asprak di aplikasi. Email yang sudah terdaftar
+                  sebagai staf tidak dapat diubah dari sini.
+                </Text>
+                <Text style={styles.label}>Email calon Asprak</Text>
+                <TextInput
+                  style={styles.input}
+                  value={daftarEmail}
+                  onChangeText={setDaftarEmail}
+                  placeholder="cth. asprak@staff.undip.ac.id"
+                  placeholderTextColor={colors.textSecondary}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  editable={!busy}
+                />
+                <Button
+                  label={busy ? 'Mendaftarkan…' : 'Daftarkan Email'}
+                  variant="outline"
+                  icon="mail-outline"
+                  disabled={busy || !daftarEmail.trim()}
+                  onPress={handleDaftarkanEmail}
+                />
+              </Card>
+
               <Card style={styles.card}>
                 <Text style={styles.sectionTitle}>Tugaskan Satu Asprak</Text>
                 <Text style={styles.helper}>
@@ -558,7 +628,26 @@ export function ImporAsprakScreen({
 
                 {singleMatch ? (
                   singleMatch.error ? (
-                    <Text style={styles.errorText}>{usersState.error ?? singleMatch.error}</Text>
+                    <View style={styles.formGap}>
+                      <Text style={styles.errorText}>{singleMatch.error}</Text>
+                      {singleMatch.error.includes('belum terdaftar') ? (
+                        <>
+                          <Text style={styles.helper}>
+                            Asprak harus sudah membuat akun sendiri dulu: daftarkan emailnya di
+                            kartu atas, minta ia memilih “Daftar sebagai Asprak” di aplikasi dengan
+                            email yang sama, lalu memverifikasi emailnya. Setelah itu tekan Muat
+                            Ulang.
+                          </Text>
+                          <Button
+                            label="Muat Ulang Daftar Akun"
+                            variant="outline"
+                            icon="refresh-outline"
+                            disabled={busy}
+                            onPress={muatUlangAkun}
+                          />
+                        </>
+                      ) : null}
+                    </View>
                   ) : singleMatch.akun ? (
                     <View style={styles.previewBox}>
                       <Text style={styles.previewTitle}>Akun Asprak cocok: {singleMatch.akun.name}</Text>
@@ -576,6 +665,7 @@ export function ImporAsprakScreen({
                   onPress={handleSimpanSingle}
                 />
               </Card>
+              </View>
             ) : (
               <View style={styles.section}>
                 <Card style={styles.card}>

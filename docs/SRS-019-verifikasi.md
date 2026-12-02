@@ -2,7 +2,7 @@
 
 PR #17 sudah merged. Revisi ini dibuat dari origin/main b278e6d (termasuk PR #14, #16, #17, #18) sebagai PR lanjutan khusus 019. Marker konflik yang ter-commit pada main diselesaikan; kontrak Lab/penugasan Felicia dan otorisasi per kelas dipertahankan. Entry point tetap Expo Router; adapter navigator lama tidak membuat navigator kedua.
 
-Aslab/Asprak harus memiliki token Auth `email_verified: true` dan whitelist `staf_terdaftar/{email lowercase}` dengan role yang sama. Field `email` whitelist opsional; bila ada harus sesuai ID. Whitelist hanya Admin. Role profil tidak dapat diubah sendiri. Push callable menggunakan verifikasi token dan whitelist yang sama; token push tetap privat.
+Aslab/Asprak harus memiliki token Auth `email_verified: true` dan whitelist `staf_terdaftar/{email lowercase}` dengan role yang sama. Field `email` whitelist opsional; bila ada harus sesuai ID. Whitelist Aslab hanya Admin; Aslab boleh menambah entri baru berperan Asprak (tidak bisa menimpa/menghapus/membaca). Role profil tidak dapat diubah sendiri. Push callable menggunakan verifikasi token dan whitelist yang sama; token push tetap privat.
 
 Registrasi staf menyimpan draft lokal per UID, mengirim tautan verifikasi, lalu menunggu. Tombol **Saya sudah verifikasi · Lanjutkan** me-reload Auth dan memaksa refresh token sebelum membuat profil. Setelah restart/login, proses bisa dilanjutkan; bila draft tidak tersedia, isi ulang nama/kode/role pada formulir. Penolakan whitelist tidak menghapus akun atau draft. Praktikan tetap langsung membuat profil tanpa kewajiban verifikasi staf.
 

@@ -23,7 +23,7 @@ export function AppHeader({ subtitle, onBack, right }: Props) {
           {onBack ? <IconButton icon="arrow-back" label="Kembali" onPress={onBack} /> : null}
         </View>
         <View style={styles.center}>
-          <Text style={styles.title}>PRAKTI</Text>
+          <Text style={styles.title}>Prakti</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
         <View style={[styles.side, styles.sideRight]}>{right}</View>
@@ -44,5 +44,5 @@ const styles = StyleSheet.create({
   sideRight: { alignItems: 'flex-end' },
   center: { flex: 1, alignItems: 'center' },
   title: { ...typography.headerTitle, color: colors.textOnNavy },
-  subtitle: { ...typography.headerSubtitle, color: colors.textOnNavyMuted },
+  subtitle: { ...typography.headerSubtitle, color: colors.textOnNavy, opacity: 0.85 },
 });

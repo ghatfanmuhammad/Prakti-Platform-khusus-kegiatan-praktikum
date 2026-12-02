@@ -232,6 +232,17 @@ export async function periksaIzin(
         code: 'failed-precondition',
       });
     }
+    // [SRS-025] Izin disetujui membebaskan denda sesi itu, termasuk bila presensi baru tercatat nanti.
+    if (status === 'Disetujui') {
+      const attendanceId = `${snap.data().sesiId}~${snap.data().praktikanId}`;
+      const bebasRef = doc(db, 'pembebasanDenda', attendanceId);
+      const dendaRef = doc(db, 'denda', attendanceId);
+      const [bebas, denda] = [await tx.get(bebasRef), await tx.get(dendaRef)];
+      if (!bebas.exists()) tx.set(bebasRef, { attendanceId, izinId, createdAt: serverTimestamp() });
+      if (denda.exists() && denda.data().status !== 'dibebaskan') {
+        tx.update(dendaRef, { status: 'dibebaskan', updatedAt: serverTimestamp() });
+      }
+    }
     tx.update(docRef, {
       status,
       reviewedBy: asisten.nama,
