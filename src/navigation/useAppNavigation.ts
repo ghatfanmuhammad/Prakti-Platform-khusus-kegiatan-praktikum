@@ -5,7 +5,7 @@ import { canOpenRoute } from '../features/auth/roles';
 import type { AppNavigation, AppStackParamList } from './types';
 
 const routes: Record<keyof AppStackParamList, string> = {
-  Tabs: 'index', Schedule: 'jadwal', SessionDetail: 'sesi', Recap: 'rekap', PemeriksaanIzin: 'izin',
+  Tabs: 'index', Schedule: 'jadwal', SessionDetail: 'sesi', Recap: 'rekap', PemeriksaanIzin: 'izin', Ulasan: 'ulasan',
   ImporLab: 'impor-lab', ImporPraktikan: 'impor-praktikan', ImporAsprak: 'impor-asprak',
   Dashboard: 'dashboard', Maps: 'maps', KelolaLab: 'kelola-lab', Presensi: 'presensi', History: 'riwayat', StatusIzin: 'status-izin', AjukanIzin: 'ajukan-izin',
   Tagihan: 'tagihan', RiwayatPembayaran: 'riwayat-pembayaran',

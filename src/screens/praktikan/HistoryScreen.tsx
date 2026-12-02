@@ -1,7 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AppHeader } from '../../components/AppHeader';
+import { BottomSheet } from '../../components/BottomSheet';
+import { Button } from '../../components/Button';
+import {
+  formatUlasanError,
+  KOMENTAR_MAX,
+  simpanUlasan,
+  validasiKomentar,
+} from '../../features/ulasan/ulasan';
+import { useUlasanSaya } from '../../features/ulasan/useUlasan';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { LABEL_DENDA, formatRupiah } from '../../features/pembayaran/kontrak';
@@ -32,19 +42,57 @@ export function HistoryScreen({ navigation }: Props) {
   const status = useStatusPresensi();
   const denda = useDenda();
   const koreksi = useKoreksiSaya(praktikan?.id, !!practicum);
+  const ulasan = useUlasanSaya(praktikan?.id, !!practicum);
+
+  // Ulasan praktikum
+  const [targetUlasan, setTargetUlasan] = useState<Sesi | null>(null);
+  const [teksUlasan, setTeksUlasan] = useState('');
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [galatUlasan, setGalatUlasan] = useState<string | null>(null);
+
   if (!praktikan) return null;
 
   // SRS-009: jangan tampilkan "Belum ada riwayat" sebelum data presensi benar-benar termuat.
-  if (status.loading || status.error || denda.loading || denda.error || koreksi.loading || koreksi.error) {
+  if (
+    status.loading || status.error || denda.loading || denda.error ||
+    koreksi.loading || koreksi.error || ulasan.loading || ulasan.error
+  ) {
     return (
       <View style={styles.root}>
         <AppHeader subtitle="Riwayat Kehadiran" onBack={navigation.goBack} />
         <PracticumLoading
-          error={status.error ?? denda.error ?? koreksi.error}
-          onRetry={() => { retryPracticum(); denda.ulangi(); koreksi.retry(); }}
+          error={status.error ?? denda.error ?? koreksi.error ?? ulasan.error}
+          onRetry={() => { retryPracticum(); denda.ulangi(); koreksi.retry(); ulasan.retry(); }}
         />
       </View>
     );
+  }
+
+  const ulasanPerSesi = new Map(ulasan.data.map((u) => [u.sesiId, u]));
+
+  function bukaUlasan(s: Sesi) {
+    setTargetUlasan(s);
+    setTeksUlasan(ulasanPerSesi.get(s.id)?.komentar ?? '');
+    setGalatUlasan(null);
+  }
+
+  async function handleSimpanUlasan() {
+    if (!targetUlasan) return;
+    const galat = validasiKomentar(teksUlasan);
+    if (galat) {
+      setGalatUlasan(galat);
+      return;
+    }
+    setMenyimpan(true);
+    setGalatUlasan(null);
+    try {
+      await simpanUlasan(targetUlasan, teksUlasan);
+      setTargetUlasan(null);
+    } catch (err) {
+      setGalatUlasan(formatUlasanError(err));
+    } finally {
+      setMenyimpan(false);
+    }
   }
 
   // Koreksi Asprak ditampilkan pada sesinya; koreksi "Hadir" tanpa catatan presensi tetap muncul di riwayat.
@@ -111,10 +159,60 @@ export function HistoryScreen({ navigation }: Props) {
                 </>
               ) : null}
               {tagihan && <><Text style={styles.meta}>{formatRupiah(tagihan.nominal)}</Text><StatusBadge label={LABEL_DENDA[tagihan.status]} tone={tagihan.status === 'lunas' ? 'success' : tagihan.status === 'dibebaskan' ? 'neutral' : tagihan.status === 'gagal' ? 'danger' : 'warning'} /></>}
+              {practicum && item.sesi.status === 'ditutup' && !tidakHadir ? (
+                <View style={styles.ulasanBox}>
+                  {ulasanPerSesi.get(item.sesi.id) ? (
+                    <Text style={styles.ulasanText} numberOfLines={3}>
+                      Ulasanmu: {ulasanPerSesi.get(item.sesi.id)!.komentar}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => bukaUlasan(item.sesi)}
+                    style={styles.ulasanBtn}
+                  >
+                    <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.navy} />
+                    <Text style={styles.ulasanBtnText}>
+                      {ulasanPerSesi.get(item.sesi.id) ? 'Ubah ulasan' : 'Tulis ulasan'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           </View>
         ); }}
       />
+
+      <BottomSheet
+        visible={!!targetUlasan}
+        title={targetUlasan ? `Ulasan ${targetUlasan.praktikum} · Kelas ${targetUlasan.kelas}` : 'Ulasan praktikum'}
+        onClose={() => { if (!menyimpan) setTargetUlasan(null); }}
+      >
+        <View style={styles.sheet}>
+          <Text style={styles.meta}>
+            Ceritakan pengalamanmu di sesi ini: penjelasan asisten, modul, atau fasilitas lab. Namamu tidak
+            ditampilkan kepada asisten.
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={teksUlasan}
+            onChangeText={setTeksUlasan}
+            placeholder="cth. Asisten menjelaskan langkah praktikum dengan jelas"
+            placeholderTextColor={colors.textSecondary}
+            maxLength={KOMENTAR_MAX}
+            multiline
+            editable={!menyimpan}
+          />
+          <Text style={styles.counter}>{teksUlasan.length}/{KOMENTAR_MAX}</Text>
+          {galatUlasan ? <Text style={styles.galat}>{galatUlasan}</Text> : null}
+          <Button
+            label={menyimpan ? 'Menyimpan…' : 'Kirim Ulasan'}
+            icon="send-outline"
+            disabled={menyimpan}
+            onPress={handleSimpanUlasan}
+          />
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -138,4 +236,31 @@ const styles = StyleSheet.create({
   title: { ...typography.bodyBold, color: colors.textPrimary },
   meta: { ...typography.caption, color: colors.textSecondary },
   time: { ...typography.captionBold, color: colors.successText, marginTop: 2 },
+  ulasanBox: { marginTop: spacing.sm, gap: spacing.xs },
+  ulasanText: { ...typography.caption, color: colors.textSecondary, fontStyle: 'italic' },
+  ulasanBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  ulasanBtnText: { ...typography.captionBold, color: colors.navy },
+  sheet: { gap: spacing.md },
+  input: {
+    minHeight: 96,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    ...typography.body,
+    color: colors.textPrimary,
+    textAlignVertical: 'top',
+  },
+  counter: { ...typography.caption, color: colors.textSecondary, alignSelf: 'flex-end' },
+  galat: { ...typography.caption, color: colors.danger },
 });

@@ -21,6 +21,7 @@ import { MapsScreen } from '../screens/shared/MapsScreen';
 import { ProfileScreen } from '../screens/shared/ProfileScreen';
 import { ScheduleScreen } from '../screens/shared/ScheduleScreen';
 import { SessionDetailScreen } from '../screens/shared/SessionDetailScreen';
+import { UlasanScreen } from '../screens/shared/UlasanScreen';
 import { DataPraktikumScreen } from '../features/data-praktikum/DataPraktikumScreen';
 import { useAppNavigation } from './useAppNavigation';
 
@@ -44,6 +45,7 @@ export function RoleScreen({ home = false }: { home?: boolean }) {
     case 'sesi': return <SessionDetailScreen navigation={navigation} route={{ params: { sesiId: sesiId ?? '' } }} />;
     case 'rekap': return <RecapScreen navigation={navigation} route={{ params: { sesiId } }} />;
     case 'izin': return <PemeriksaanIzinScreen navigation={navigation} />;
+    case 'ulasan': return <UlasanScreen navigation={navigation} route={{ params: undefined }} />;
     case 'maps': return <MapsScreen navigation={navigation} />;
     case 'presensi': return <PresensiScreen navigation={navigation} route={{ params: { sesiId: sesiId ?? '' } }} />;
     case 'riwayat': return <HistoryScreen navigation={navigation} route={{ params: undefined }} />;
