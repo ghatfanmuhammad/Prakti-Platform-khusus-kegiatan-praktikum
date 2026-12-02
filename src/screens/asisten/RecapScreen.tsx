@@ -5,8 +5,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterChips } from '../../components/FilterChips';
 import { ProgressBar } from '../../components/ProgressBar';
-import { barisRekap, LABEL_REKAP, type StatusRekap } from '../../features/asisten/rekap';
-import { useIzinSesi } from '../../features/asisten/useIzinSesi';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { StatusPill } from '../../components/StatusPill';
 import { useCurrentAsisten, usePrakti } from '../../context/PraktiContext';
 import { PracticumLoading } from '../../features/data-praktikum/PracticumLoading';
@@ -14,28 +13,34 @@ import { useStatusPresensi } from '../../features/presensi/useStatusPresensi';
 import type { ScreenProps } from '../../navigation/types';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatJamDetik } from '../../utils/date';
-import { cariSesi, sesiMilikAsisten, sesiUntukRekap } from '../../utils/selectors';
+import { cariSesi, rekapSesi, sesiMilikAsisten, sesiUntukRekap } from '../../utils/selectors';
 import { toTitleCase } from '../../utils/text';
 
-type Tab = StatusRekap;
+type Tab = 'hadir' | 'belum';
 
 type Props = ScreenProps<'Recap'>;
 
 export function RecapScreen({ navigation, route }: Props) {
   const asisten = useCurrentAsisten();
   const { currentUser, sesi, presensi, pesertaSesi, practicum } = usePrakti();
-  const [tab, setTab] = useState<Tab>('tepat_waktu');
+  const [tab, setTab] = useState<Tab>('hadir');
   const [pilihan, setPilihan] = useState<string | undefined>(route.params?.sesiId);
   const status = useStatusPresensi();
 
-  const milik = practicum ? sesi : sesiMilikAsisten(sesi, asisten?.id ?? '');
-  const aktif = (pilihan ? cariSesi(milik, pilihan) : undefined) ?? sesiUntukRekap(milik);
-  const izin = useIzinSesi(aktif?.id, !!practicum);
   if (!asisten && currentUser?.role !== 'aslab') return null;
-  if (status.loading || status.error || izin.loading || izin.error) {
-    return <View style={styles.root}><AppHeader subtitle="Rekap Kehadiran" onBack={navigation.goBack} />
-      <PracticumLoading error={status.error ?? izin.error} onRetry={() => { status.retry(); izin.retry(); }} /></View>;
+
+  // SRS-009: jangan tampilkan "Belum ada rekap" atau "0 hadir" sebelum data benar-benar termuat.
+  if (status.loading || status.error) {
+    return (
+      <View style={styles.root}>
+        <AppHeader subtitle="Rekap Kehadiran" onBack={navigation.goBack} />
+        <PracticumLoading error={status.error} onRetry={status.retry} />
+      </View>
+    );
   }
+
+  const milik = practicum ? sesi : sesiMilikAsisten(sesi, asisten!.id);
+  const aktif = (pilihan ? cariSesi(milik, pilihan) : undefined) ?? sesiUntukRekap(milik);
 
   if (!aktif) {
     return (
@@ -51,10 +56,9 @@ export function RecapScreen({ navigation, route }: Props) {
   }
 
   const praktikanList = pesertaSesi(aktif);
-  const semua = barisRekap(aktif.id, praktikanList, presensi, izin.data);
+  const rekap = rekapSesi(presensi, aktif.id, praktikanList);
   const total = praktikanList.length;
-  const hadir = semua.filter(r => r.status === 'tepat_waktu' || r.status === 'terlambat' || r.status === 'diproses').length;
-  const rows = semua.filter(r => r.status === tab);
+  const rows = tab === 'hadir' ? rekap.hadir.map((h) => ({ key: h.praktikan.id, nama: h.praktikan.nama, nim: h.praktikan.nim, waktu: h.presensi.waktuHadir })) : rekap.belumHadir.map((p) => ({ key: p.id, nama: p.nama, nim: p.nim, waktu: null as string | null }));
 
   return (
     <View style={styles.root}>
@@ -74,28 +78,35 @@ export function RecapScreen({ navigation, route }: Props) {
           <StatusPill status={aktif.status} />
         </View>
         <Text style={styles.count}>
-          {hadir}/{total} hadir
+          {rekap.hadir.length}/{total} hadir
         </Text>
-        <ProgressBar value={total === 0 ? 0 : hadir / total} />
+        <ProgressBar value={total === 0 ? 0 : rekap.hadir.length / total} />
       </View>
       <View style={styles.segment}>
-        <FilterChips<Tab> options={(['tepat_waktu', 'terlambat', 'izin', 'belum', ...(semua.some(r => r.status === 'diproses') ? ['diproses' as const] : [])] as Tab[]).map(key => ({ key, label: `${LABEL_REKAP[key]} (${semua.filter(r => r.status === key).length})` }))} selected={tab} onSelect={setTab} />
+        <SegmentedControl<Tab>
+          options={[
+            { key: 'hadir', label: `Hadir (${rekap.hadir.length})` },
+            { key: 'belum', label: `Belum (${rekap.belumHadir.length})` },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
       </View>
       <FlatList
         data={rows}
-        keyExtractor={(r) => r.id}
+        keyExtractor={(r) => r.key}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <EmptyState
-            icon="people-outline"
-            title={`Tidak ada praktikan: ${LABEL_REKAP[tab]}`}
+            icon={tab === 'hadir' ? 'people-outline' : 'checkmark-done-outline'}
+            title={tab === 'hadir' ? 'Belum ada yang hadir' : 'Semua praktikan sudah hadir'}
           />
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
             <View style={styles.rowText}>
               <Text style={styles.name}>{toTitleCase(item.nama)}</Text>
-              <Text style={styles.nim}>{item.nim} · {LABEL_REKAP[item.status]}{item.status === 'terlambat' ? ` · ${item.menitTerlambat} menit` : ''}</Text>
+              <Text style={styles.nim}>{item.nim}</Text>
             </View>
             {item.waktu ? <Text style={styles.time}>{formatJamDetik(item.waktu)}</Text> : null}
           </View>

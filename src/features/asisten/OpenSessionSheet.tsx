@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { BottomSheet } from '../../components/BottomSheet';
@@ -18,9 +18,12 @@ interface Props {
 export function OpenSessionSheet({ visible, sesi, onClose, onConfirm }: Props) {
   const [topik, setTopik] = useState('');
 
+  useEffect(() => {
+    if (!visible) setTopik('');
+  }, [visible]);
 
   return (
-    <BottomSheet visible={visible} title="Buka sesi praktikum" onClose={() => { setTopik(''); onClose(); }}>
+    <BottomSheet visible={visible} title="Buka sesi praktikum" onClose={onClose}>
       <Text style={styles.title}>
         {sesi.praktikum} · Kelas {sesi.kelas}
       </Text>
@@ -43,7 +46,7 @@ export function OpenSessionSheet({ visible, sesi, onClose, onConfirm }: Props) {
       <Button
         label="Buka Sesi"
         icon="lock-open-outline"
-        onPress={() => { onConfirm(topik.trim() || null); setTopik(''); }}
+        onPress={() => onConfirm(topik.trim() || null)}
         style={styles.button}
       />
     </BottomSheet>
