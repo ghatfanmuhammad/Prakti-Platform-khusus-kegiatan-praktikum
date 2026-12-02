@@ -24,7 +24,7 @@ export function AsistenHomeScreen({ navigation }: Props) {
   const { sesi, practicum, retryPracticum } = usePrakti();
   if (!asisten) return null;
 
-  const milik = sesiMilikAsisten(sesi, asisten.id);
+  const milik = practicum ? sesi : sesiMilikAsisten(sesi, asisten.id);
   const utama = sesiUtama(milik);
   const berikut = sesiBerikutnya(milik, utama);
 
