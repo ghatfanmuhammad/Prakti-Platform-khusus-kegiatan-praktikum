@@ -64,8 +64,8 @@ export async function dispatchNotification(
     }));
   }
   const sesi = await required(`classes/${classId}/sessions/${data.sessionId}`);
-  if (kind === 'sesi_dibuka' && (sesi.asistenId !== uid || sesi.status !== 'dibuka')) {
-    throw new NotificationError('permission-denied', 'Sesi belum dibuka atau diampu asisten lain.');
+  if (kind === 'sesi_dibuka' && sesi.status !== 'dibuka') {
+    throw new NotificationError('permission-denied', 'Sesi belum dibuka.');
   }
   if (kind === 'sesi_dijadwal_ulang' && sesi.status !== 'belum_dibuka') {
     throw new NotificationError('failed-precondition', 'Hanya rencana sesi yang dapat diubah.');
