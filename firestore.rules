@@ -471,6 +471,36 @@ service cloud.firestore {
         && (request.resource.data.statusWaktu == 'tepat_waktu' || existsAfter(dendaPath(id)));
     }
 
+    // ---------- koreksiPresensi/{classId~sessionId~praktikanId}: koreksi kehadiran oleh Asprak ----------
+    // Disimpan terpisah: catatan presensi asli (attendance), lokasinya, dan tagihan denda tidak berubah.
+    // Hanya Asprak pengampu Lab yang menulis, untuk peserta Lab itu, pada sesi yang sudah dibuka.
+    function koreksiValid(d, id) {
+      let bagian = d.sesiId.split('~');
+      return d.keys().hasOnly(['classId', 'sesiId', 'praktikanId', 'status', 'alasan', 'olehUid', 'updatedAt'])
+        && idValid(d.classId) && idValid(d.praktikanId)
+        && d.sesiId is string && bagian.size() == 2 && bagian[0] == d.classId && idValid(bagian[1])
+        && id == d.sesiId + '~' + d.praktikanId
+        && d.status in ['hadir', 'tidak_hadir']
+        && d.alasan is string && d.alasan.trim().size() >= 3 && d.alasan.size() <= 200
+        && d.olehUid == request.auth.uid
+        && d.updatedAt == request.time
+        && exists(pesertaPath(d.classId + '~' + d.praktikanId))
+        && exists(sesiPath(d.classId, bagian[1]))
+        && get(sesiPath(d.classId, bagian[1])).data.status in ['dibuka', 'ditutup'];
+    }
+
+    match /koreksiPresensi/{id} {
+      allow get: if resource != null && (stafKelas(resource.data.classId)
+        || (isPraktikan() && resource.data.praktikanId == request.auth.uid));
+      allow list: if stafKelas(resource.data.classId)
+        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
+      allow create: if mengampu(request.resource.data.classId) && koreksiValid(request.resource.data, id);
+      allow update: if mengampu(resource.data.classId)
+        && request.resource.data.classId == resource.data.classId
+        && koreksiValid(request.resource.data, id);
+      allow delete: if mengampu(resource.data.classId);
+    }
+
     // ---------- SRS-025: klasifikasi keterlambatan & denda (tanpa Cloud Functions) ----------
     function dendaPath(id) { return /databases/$(database)/documents/denda/$(id); }
     function pembebasanPath(id) { return /databases/$(database)/documents/pembebasanDenda/$(id); }
