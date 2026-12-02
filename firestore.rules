@@ -501,6 +501,46 @@ service cloud.firestore {
       allow delete: if mengampu(resource.data.classId);
     }
 
+    // ---------- ulasanPraktikum/{classId~sessionId~praktikanId}: ulasan praktikan per sesi ----------
+    // Hanya TEKS yang disimpan; sentimen dihitung di aplikasi staf saat ditampilkan.
+    // Penulis: praktikan peserta Lab, untuk sesi yang sudah ditutup dan ia hadiri
+    // (punya catatan presensi yang tidak dikoreksi "tidak hadir", atau dikoreksi "hadir").
+    function koreksiPath(id) { return /databases/$(database)/documents/koreksiPresensi/$(id); }
+    function hadirSesi(id) {
+      let adaKoreksi = exists(koreksiPath(id));
+      return (exists(/databases/$(database)/documents/attendance/$(id))
+          && (!adaKoreksi || get(koreksiPath(id)).data.status != 'tidak_hadir'))
+        || (adaKoreksi && get(koreksiPath(id)).data.status == 'hadir');
+    }
+    function ulasanValid(d, id) {
+      let bagian = d.sesiId.split('~');
+      return d.keys().hasOnly(['classId', 'sesiId', 'praktikanId', 'komentar', 'createdAt', 'updatedAt'])
+        && idValid(d.classId)
+        && d.sesiId is string && bagian.size() == 2 && bagian[0] == d.classId && idValid(bagian[1])
+        && d.praktikanId == request.auth.uid
+        && id == d.sesiId + '~' + request.auth.uid
+        && d.komentar is string && d.komentar.trim().size() >= 5 && d.komentar.size() <= 500
+        && d.updatedAt == request.time
+        && anggota(d.classId)
+        && get(sesiPath(d.classId, bagian[1])).data.status == 'ditutup'
+        && hadirSesi(id);
+    }
+
+    match /ulasanPraktikum/{id} {
+      allow get: if (resource != null && ((isPraktikan() && resource.data.praktikanId == request.auth.uid)
+          || stafKelas(resource.data.classId)))
+        // Dokumen belum ada: praktikan pemilik boleh memastikannya di transaksi simpan ulasan.
+        || (resource == null && isPraktikan() && id.split('~').size() == 3 && id.split('~')[2] == request.auth.uid);
+      allow list: if (isPraktikan() && resource.data.praktikanId == request.auth.uid)
+        || stafKelas(resource.data.classId);
+      allow create: if isPraktikan() && ulasanValid(request.resource.data, id)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isPraktikan() && resource.data.praktikanId == request.auth.uid
+        && ulasanValid(request.resource.data, id)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
     // ---------- SRS-025: klasifikasi keterlambatan & denda (tanpa Cloud Functions) ----------
     function dendaPath(id) { return /databases/$(database)/documents/denda/$(id); }
     function pembebasanPath(id) { return /databases/$(database)/documents/pembebasanDenda/$(id); }

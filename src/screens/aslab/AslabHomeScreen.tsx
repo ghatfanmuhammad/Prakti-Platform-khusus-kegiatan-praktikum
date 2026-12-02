@@ -68,6 +68,12 @@ export function AslabHomeScreen({ navigation }: Props) {
               onPress: () => navigation.navigate('Schedule'),
             },
             {
+              key: 'ulasan',
+              label: 'Ulasan',
+              icon: 'chatbubbles-outline',
+              onPress: () => navigation.navigate('Ulasan'),
+            },
+            {
               key: 'maps',
               label: 'Maps',
               icon: 'map-outline',

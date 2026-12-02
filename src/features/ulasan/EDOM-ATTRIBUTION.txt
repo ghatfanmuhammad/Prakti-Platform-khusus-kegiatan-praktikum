@@ -1,0 +1,16 @@
+Atribusi data latih model sentimen (model-edom.json)
+
+Model sentimen di folder ini (model-edom.json) dilatih dari dataset komentar
+evaluasi dosen (EDOM) milik repositori publik berikut:
+
+  Repositori : EDOM sentiment
+  URL        : https://github.com/samfch/edom-sentiment
+  Pemilik    : Sam FCH
+  Lisensi    : MIT License (teks lengkap di EDOM-LICENSE.txt)
+
+Data tersebut dipakai untuk melatih model (LinearSVC, TF-IDF unigram+bigram).
+Bobot model hasil pelatihan disertakan di model-edom.json. Teks lisensi MIT
+beserta pemberitahuan hak cipta di atas wajib ikut disertakan bersama file model.
+
+Catatan: data latih berasal dari evaluasi dosen/perkuliahan, bukan komentar
+praktikum, sehingga hasil sentimen hanya perkiraan pendukung.
