@@ -1,6 +1,6 @@
 /**
  * [SRS-017/SRS-018] Status push notification untuk praktikan yang login dengan Firebase.
- * - Meminta izin & mendaftarkan perangkat setelah login, lalu menyimpan token ke pushTokens/{uid}.
+ * - Meminta izin notifikasi setelah login, lalu menampilkan notifikasi lokal saat data berubah.
  * - Memeriksa ulang saat aplikasi kembali aktif (mis. setelah izin diaktifkan di Pengaturan).
  * - Membuka layar terkait saat notifikasi diketuk.
  */
@@ -24,6 +24,7 @@ import { lepasRegistrasi, sinkronkanPerangkat } from './sinkronisasiPush';
 import type { DataNotifikasi } from './pesan';
 import { aturTampilanNotifikasi, type StatusPush } from './registrasiPush';
 import { useResponNotifikasi } from './useResponNotifikasi';
+import { usePemantauNotifikasi } from './usePemantauNotifikasi';
 
 aturTampilanNotifikasi();
 
@@ -103,6 +104,7 @@ export function NotifikasiProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   useBukaLayarDariNotifikasi(uid);
+  usePemantauNotifikasi(uid, status?.kind === 'aktif');
 
   return (
     <NotifikasiContext.Provider value={{ status, daftarUlang, lepasPerangkat }}>

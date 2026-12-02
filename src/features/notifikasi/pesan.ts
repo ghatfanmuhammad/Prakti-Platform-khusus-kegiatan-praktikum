@@ -41,6 +41,8 @@ export interface HasilKirim {
   gagal: number;
   /** Diisi bila pengiriman gagal total (mis. koneksi terputus). */
   galat?: string;
+  /** true: tanpa server push; aplikasi praktikan menampilkan notifikasi lokal saat data berubah. */
+  lokal?: boolean;
 }
 
 interface SesiRingkas {
@@ -227,6 +229,7 @@ export function hitungTiket(respons: unknown, jumlahPesan: number): { terkirim: 
 
 /** Kalimat ringkas hasil pengiriman untuk toast asisten. */
 export function ringkasHasil(hasil: HasilKirim, sebutan = 'praktikan'): string {
+  if (hasil.lokal) return `${sebutan[0].toUpperCase()}${sebutan.slice(1)} mendapat notifikasi di aplikasi PRAKTI saat perubahan ini diterima.`;
   if (hasil.galat) return hasil.terkirim > 0
     ? `Expo menerima ${hasil.terkirim} notifikasi; sebagian gagal: ${hasil.galat}`
     : `Notifikasi gagal dikirim: ${hasil.galat}`;

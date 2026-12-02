@@ -1,17 +1,17 @@
-/** Client access is limited to its own token. Dispatch runs on the authenticated server. */
-import { doc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+/**
+ * [SRS-017] Tanpa server push (Firebase paket gratis), notifikasi dibuat oleh aplikasi praktikan
+ * sendiri saat data yang tersimpan berubah (lihat features/notifikasi/usePemantauNotifikasi.ts).
+ * Fungsi kirim* tetap dipanggil setelah perubahan berhasil disimpan dan melaporkan mode lokal
+ * kepada staf, sehingga alur "simpan dulu, baru beri tahu" tidak berubah.
+ */
+import { doc, runTransaction } from 'firebase/firestore';
 import type { HasilKirim } from '../features/notifikasi/pesan';
-import type { PermintaanNotifikasi } from '../features/notifikasi/permintaan';
-import { app, db } from './firebase';
+import { db } from './firebase';
 
 const tokenRef = (uid: string) => doc(db, 'pushTokens', uid);
-export async function simpanTokenPerangkat(uid: string, token: string, platform: 'android' | 'ios') {
-  await setDoc(tokenRef(uid), { uid, token, platform, updatedAt: serverTimestamp() });
-}
 
 /**
- * Dipanggil saat logout agar perangkat ini tidak lagi menerima notifikasi akun tersebut.
+ * Menghapus token push lama (dari versi yang memakai server push) milik perangkat ini.
  * Hanya menghapus bila token tersimpan masih milik perangkat ini (bukan perangkat lain yang lebih baru).
  */
 export async function hapusTokenPerangkat(uid: string, token: string) {
@@ -22,17 +22,9 @@ export async function hapusTokenPerangkat(uid: string, token: string) {
   });
 }
 
-async function kirim(input: PermintaanNotifikasi): Promise<HasilKirim> {
-  try {
-    const call = httpsCallable<PermintaanNotifikasi, HasilKirim>(getFunctions(app), 'kirimNotifikasi');
-    return (await call(input)).data;
-  } catch {
-    return { penerima: 0, terkirim: 0, tanpaToken: 0, gagal: 0,
-      galat: 'Server notifikasi tidak dapat dihubungi atau akses ditolak. Perubahan data tetap tersimpan.' };
-  }
-}
+const LOKAL: HasilKirim = { penerima: 0, terkirim: 0, tanpaToken: 0, gagal: 0, lokal: true };
 
-export const kirimSesiDibuka = (classId: string, sessionId: string) => kirim({ jenis: 'sesi_dibuka', classId, sessionId });
-export const kirimJadwalBerubah = (classId: string, scheduleId: string) => kirim({ jenis: 'jadwal_berubah', classId, scheduleId });
-export const kirimSesiDijadwalUlang = (classId: string, sessionId: string) => kirim({ jenis: 'sesi_dijadwal_ulang', classId, sessionId });
-export const kirimKeputusanIzin = (izinId: string) => kirim({ jenis: 'keputusan_izin', izinId });
+export const kirimSesiDibuka = async (_classId: string, _sessionId: string): Promise<HasilKirim> => LOKAL;
+export const kirimJadwalBerubah = async (_classId: string, _scheduleId: string): Promise<HasilKirim> => LOKAL;
+export const kirimSesiDijadwalUlang = async (_classId: string, _sessionId: string): Promise<HasilKirim> => LOKAL;
+export const kirimKeputusanIzin = async (_izinId: string): Promise<HasilKirim> => LOKAL;
