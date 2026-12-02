@@ -90,9 +90,9 @@ test('missing Lab policy fails atomically and retries after configuration is ava
   await db.doc('classes/a').update({nominalDenda:10000}); await prosesPresensi(db,present('missing-policy'));assert.equal((await fine('missing-policy')).nominal,10000);
 });
 
-const { buatTransaksi, terimaNotifikasi } = load(new URL('../functions/src/pembayaran.ts',import.meta.url).pathname, {'firebase-admin/firestore': sdk});
-const { hitungSignature } = load(new URL('../functions/src/midtrans.ts',import.meta.url).pathname);
-const { ringkasDashboard } = load(new URL('../src/features/dashboard/ringkasan.ts',import.meta.url).pathname);
+const { buatTransaksi, terimaNotifikasi } = load(fileURLToPath(new URL('../functions/src/pembayaran.ts',import.meta.url)), {'firebase-admin/firestore': sdk});
+const { hitungSignature } = load(fileURLToPath(new URL('../functions/src/midtrans.ts',import.meta.url)));
+const { ringkasDashboard } = load(fileURLToPath(new URL('../src/features/dashboard/ringkasan.ts',import.meta.url)));
 test('integrated attendance → visible invoice → Snap → signed webhook; late success/failed/pending preserve waiver and attendance', options, async()=>{
   const key='SB-Mid-server-LOCAL-FIXTURE';
   for(const uid of ['flow-paid','flow-waived']) {
@@ -121,7 +121,7 @@ test('integrated attendance → visible invoice → Snap → signed webhook; lat
   }
 });
 
-const { cariAkunImpor } = load(new URL('../functions/src/pencarian-akun.ts',import.meta.url).pathname, {'firebase-functions/v2/https':serverRequire('firebase-functions/v2/https')});
+const { cariAkunImpor } = load(fileURLToPath(new URL('../functions/src/pencarian-akun.ts',import.meta.url)), {'firebase-functions/v2/https':serverRequire('firebase-functions/v2/https')});
 test('authorized exact lookup imports participants/Asprak; mismatched identifiers, foreign Lab, unverified and non-owner callers denied',options,async()=>{
   const owner={uid:'lab',email:'lab@example.test',verified:true};
   const now=sdk.Timestamp.now();
@@ -141,9 +141,9 @@ test('authorized exact lookup imports participants/Asprak; mismatched identifier
   const firestore=await import('firebase/firestore');
   const ownerClient=f.client('lab');
   const adapters={'firebase/firestore':firestore,'../../services/firebase':{db:ownerClient,auth:{currentUser:{uid:'lab'}}}};
-  const repo=load(new URL('../src/features/data-praktikum/repository.ts',import.meta.url).pathname,adapters);
+  const repo=load(fileURLToPath(new URL('../src/features/data-praktikum/repository.ts',import.meta.url)),adapters);
   await repo.saveRecord('peserta','import',null,{uid:found[0].uid,nama:found[0].name,nim:found[0].nimOrCode});
-  const assignments=load(new URL('../src/features/data-praktikum/pengampu.ts',import.meta.url).pathname,adapters);
+  const assignments=load(fileURLToPath(new URL('../src/features/data-praktikum/pengampu.ts',import.meta.url)),adapters);
   await assignments.tambahAsprak('import',{uid:staffResult[0].uid,nama:staffResult[0].name,kode:staffResult[0].nimOrCode,email:staffResult[0].email});
   assert.equal((await db.doc('participants/import~import-student').get()).exists,true);
   assert.equal((await db.doc('pengampu/import~import-staff').get()).exists,true);
