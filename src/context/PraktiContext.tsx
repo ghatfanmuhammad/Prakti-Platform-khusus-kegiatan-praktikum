@@ -15,6 +15,8 @@ import { DAFTAR_ASISTEN, DAFTAR_PRAKTIKAN } from '../data';
 import { saveAttendance } from '../features/data-praktikum/attendance';
 import { usePracticumData } from '../features/data-praktikum/hooks';
 import { changeSessionStatus } from '../features/data-praktikum/repository';
+import { useKlasifikasiOtomatis } from '../features/pembayaran/useKlasifikasiOtomatis';
+import { cobaKlasifikasi } from '../services/dendaService';
 import type { LokasiValid } from '../features/presensi/lokasi';
 import type { Asisten, CurrentUser, Praktikan, Presensi, Sesi } from '../types';
 import { evaluateCheckIn, type CheckInResult } from '../utils/attendanceRules';
@@ -55,6 +57,7 @@ export function PraktiProvider({ children }: { children: ReactNode }) {
   const identity = role && uid && !state.demo ? { role, uid } : null;
   const data = usePracticumData(identity, attempt);
   const practicum = identity ? data : null;
+  useKlasifikasiOtomatis(practicum);
   const sesi = state.demo ? state.sesi : data.sesi;
   const presensi = state.demo ? state.presensi : data.presensi;
   const asistenList = useMemo(() =>
@@ -104,7 +107,10 @@ export function PraktiProvider({ children }: { children: ReactNode }) {
     if (!state.demo) {
       const target = cariSesi(sesi, sesiId);
       if (!target) return { ok: false, reason: 'SESI_TIDAK_DITEMUKAN' };
-      return saveAttendance(target, praktikanId, kode, lokasi);
+      const hasil = await saveAttendance(target, praktikanId, kode, lokasi);
+      // [SRS-025] Klasifikasi tepat waktu/terlambat dari waktu server; denda dibuat bila terlambat.
+      if (hasil.ok) await cobaKlasifikasi(`${target.id}~${praktikanId}`);
+      return hasil;
     }
     const hasil = evaluateCheckIn({ sesi, presensi }, sesiId, praktikanId, kode);
     if (hasil.ok) dispatch({ type: 'TAMBAH_PRESENSI', presensi: hasil.presensi });

@@ -461,15 +461,142 @@ service cloud.firestore {
         && id.split('~').size() == 3 && id.split('~')[2] == request.auth.uid);
       allow list: if stafKelas(resource.data.classId) || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
       allow create: if isPraktikan() && catatanHadirValid(request.resource.data, id);
+
+      // SRS-025 tanpa server: klasifikasi ditulis sekali oleh praktikan pemilik atau staf Lab,
+      // dan nilainya dihitung ulang di sini dari waktu server (waktuHadir).
+      allow update: if ((isPraktikan() && resource.data.praktikanId == request.auth.uid) || stafKelas(resource.data.classId))
+        && !('statusWaktu' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statusWaktu', 'menitTerlambat'])
+        && klasifikasiValid(resource.data, request.resource.data)
+        && (request.resource.data.statusWaktu == 'tepat_waktu' || existsAfter(dendaPath(id)));
     }
 
-    // SRS-025: Admin SDK only writes classification, invoices and monotonic waiver markers.
-    match /denda/{attendanceId} {
-      allow read: if stafKelas(resource.data.classId)
-        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
-      allow write: if false;
+    // ---------- SRS-025: klasifikasi keterlambatan & denda (tanpa Cloud Functions) ----------
+    function dendaPath(id) { return /databases/$(database)/documents/denda/$(id); }
+    function pembebasanPath(id) { return /databases/$(database)/documents/pembebasanDenda/$(id); }
+    function pembayaranPath(id) { return /databases/$(database)/documents/pembayaran/$(id); }
+
+    // Batas hadir = tanggal sesi + jam mulai jadwal (WIB, UTC+7) + toleransi Lab.
+    function batasHadir(tanggal, mulai, toleransi) {
+      let t = tanggal.split('-');
+      let j = mulai.split(':');
+      return timestamp.date(int(t[0]), int(t[1]), int(t[2]))
+        + duration.value(int(j[0]) * 60 + int(j[1]) + toleransi, 'm')
+        - duration.value(7, 'h');
     }
-    match /pembebasanDenda/{attendanceId} { allow read, write: if false; }
+
+    function menitLewat(waktu, batas) {
+      let lewat = waktu - batas;
+      return math.ceil(float(lewat.seconds() * 1000000000 + lewat.nanos()) / 60000000000.0);
+    }
+
+    function klasifikasiSesuai(waktu, batas, n) {
+      return (waktu <= batas && n.statusWaktu == 'tepat_waktu' && n.menitTerlambat == 0)
+        || (waktu > batas && n.statusWaktu == 'terlambat' && n.menitTerlambat == menitLewat(waktu, batas));
+    }
+
+    function klasifikasiValid(d, n) {
+      let sesi = get(sesiPath(d.classId, d.sessionId)).data;
+      let jadwal = get(jadwalPath(d.classId, sesi.scheduleId)).data;
+      let toleransi = get(kelasPath(d.classId)).data.get('toleransiMenit', 0);
+      return sesi.tanggal is string && sesi.tanggal.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && jadwal.mulai is string && jadwal.mulai.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && toleransi is int && toleransi >= 0 && toleransi <= 120
+        && d.waktuHadir is timestamp
+        && klasifikasiSesuai(d.waktuHadir, batasHadir(sesi.tanggal, jadwal.mulai, toleransi), n);
+    }
+
+    function dendaBaruValid(id, d) {
+      let lama = get(/databases/$(database)/documents/attendance/$(id)).data;
+      let hadir = getAfter(/databases/$(database)/documents/attendance/$(id)).data;
+      let kelas = get(kelasPath(hadir.classId)).data;
+      let sesi = get(sesiPath(hadir.classId, hadir.sessionId)).data;
+      return d.keys().hasOnly(['praktikanId', 'classId', 'sessionId', 'attendanceId', 'sesiNama', 'tanggal',
+          'menitTerlambat', 'nominal', 'status', 'orderIdTerakhir', 'createdAt', 'updatedAt'])
+        && !('statusWaktu' in lama) && hadir.statusWaktu == 'terlambat'
+        && d.attendanceId == id && d.praktikanId == hadir.praktikanId
+        && d.classId == hadir.classId && d.sessionId == hadir.sessionId
+        && d.menitTerlambat == hadir.menitTerlambat
+        && kelas.get('nominalDenda', 0) is int && kelas.get('nominalDenda', 0) > 0 && d.nominal == kelas.nominalDenda
+        && d.tanggal == sesi.tanggal
+        && d.sesiNama is string && d.sesiNama.size() > 0 && d.sesiNama.size() <= 200
+        && d.status == (exists(pembebasanPath(id)) ? 'dibebaskan' : 'belum_dibayar')
+        && d.orderIdTerakhir == null
+        && d.createdAt == request.time && d.updatedAt == request.time;
+    }
+
+    function pemilikIdPresensi(id) {
+      return id.split('~').size() == 3 && id.split('~')[2] == request.auth.uid;
+    }
+
+    function stafIdPresensi(id) {
+      return id.split('~').size() == 3 && stafKelas(id.split('~')[0]);
+    }
+
+    match /denda/{attendanceId} {
+      // get pada dokumen yang belum ada diperlukan transaksi klasifikasi/pembebasan.
+      allow get: if (resource == null && ((isPraktikan() && pemilikIdPresensi(attendanceId)) || stafIdPresensi(attendanceId)))
+        || (resource != null && (stafKelas(resource.data.classId)
+          || (isPraktikan() && resource.data.praktikanId == request.auth.uid)));
+      allow list: if stafKelas(resource.data.classId)
+        || (isPraktikan() && resource.data.praktikanId == request.auth.uid);
+
+      allow create: if ((isPraktikan() && pemilikIdPresensi(attendanceId)) || stafIdPresensi(attendanceId))
+        && dendaBaruValid(attendanceId, request.resource.data);
+
+      // SRS-027: praktikan mengajukan pembayaran manual (menunggu konfirmasi Aslab).
+      allow update: if isPraktikan() && resource.data.praktikanId == request.auth.uid
+        && resource.data.status in ['belum_dibayar', 'gagal']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'orderIdTerakhir', 'updatedAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.orderIdTerakhir is string
+        && getAfter(pembayaranPath(request.resource.data.orderIdTerakhir)).data.status == 'pending'
+        && getAfter(pembayaranPath(request.resource.data.orderIdTerakhir)).data.dendaId == attendanceId;
+
+      // SRS-028: Aslab pemilik Lab mengonfirmasi (lunas) atau menolak pengajuan (gagal).
+      allow update: if pemilikKelas(resource.data.classId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'orderIdTerakhir', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.orderIdTerakhir is string
+        && getAfter(pembayaranPath(request.resource.data.orderIdTerakhir)).data.dendaId == attendanceId
+        && (
+          (resource.data.status in ['belum_dibayar', 'pending', 'gagal'] && request.resource.data.status == 'lunas'
+            && getAfter(pembayaranPath(request.resource.data.orderIdTerakhir)).data.status == 'success')
+          || (resource.data.status == 'pending' && request.resource.data.status == 'gagal'
+            && request.resource.data.orderIdTerakhir == resource.data.orderIdTerakhir
+            && getAfter(pembayaranPath(request.resource.data.orderIdTerakhir)).data.status == 'failed')
+        );
+
+      // SRS-025: izin yang disetujui membebaskan denda (bersama penanda pembebasan).
+      allow update: if mengampu(resource.data.classId)
+        && resource.data.status != 'dibebaskan'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'dibebaskan'
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(pembebasanPath(attendanceId));
+      allow delete: if false;
+    }
+
+    // Penanda pembebasan denda: dibuat Asprak bersamaan dengan keputusan izin Disetujui.
+    function izinMembebaskan(izinId, attendanceId) {
+      let path = /databases/$(database)/documents/izin/$(izinId);
+      let sebelum = get(path).data;
+      let sesudah = getAfter(path).data;
+      return mengampu(kelasIzin(sebelum))
+        && sebelum.status == 'Menunggu' && sesudah.status == 'Disetujui'
+        && attendanceId == sebelum.sesiId + '~' + sebelum.praktikanId;
+    }
+
+    match /pembebasanDenda/{attendanceId} {
+      allow get: if (isPraktikan() && pemilikIdPresensi(attendanceId)) || stafIdPresensi(attendanceId);
+      allow create: if request.resource.data.keys().hasOnly(['attendanceId', 'izinId', 'createdAt'])
+        && request.resource.data.attendanceId == attendanceId
+        && request.resource.data.izinId is string
+        && request.resource.data.createdAt == request.time
+        && izinMembebaskan(request.resource.data.izinId, attendanceId);
+      allow update, delete: if false;
+    }
 
     // ---------- pushTokens/{uid}: token Expo push per akun (SRS-017) ----------
     // Token hanya dapat diakses pemilik praktikan. Pengiriman memakai Admin SDK
@@ -510,11 +637,49 @@ service cloud.firestore {
         && (!('aslabUid' in resource.data) || resource.data.aslabUid == request.auth.uid);
     }
 
-    // ---------- pembayaran/{orderId}: transaksi Midtrans (SRS-027/028) ----------
-    // Status hanya ditulis server setelah notifikasi Midtrans terverifikasi; aplikasi tidak bisa menulis.
+    // ---------- pembayaran/{orderId}: pembayaran manual (SRS-027/028/030, tanpa Midtrans) ----------
+    // Praktikan mengajukan (pending), Aslab pemilik Lab mengonfirmasi (success) atau menolak (failed).
+    function pembayaranBaruValid(orderId, p, status) {
+      let dendaLama = get(dendaPath(p.dendaId)).data;
+      let denda = getAfter(dendaPath(p.dendaId)).data;
+      return p.keys().hasOnly(['orderId', 'dendaId', 'praktikanId', 'classId', 'sesiNama', 'tanggalTagihan', 'nominal',
+          'status', 'statusMidtrans', 'metode', 'redirectUrl', 'kedaluwarsaPada', 'createdAt', 'updatedAt', 'dibayarPada'])
+        && p.orderId == orderId && p.dendaId is string
+        && orderId.size() > p.dendaId.size() + 1
+        && orderId[0:p.dendaId.size() + 1] == p.dendaId + '~'
+        && orderId[p.dendaId.size() + 1:orderId.size()].matches('^[0-9]{1,16}$')
+        && p.status == status
+        && p.praktikanId == dendaLama.praktikanId && p.classId == dendaLama.classId
+        && p.sesiNama == dendaLama.sesiNama && p.tanggalTagihan == dendaLama.tanggal && p.nominal == dendaLama.nominal
+        && p.statusMidtrans == null && p.metode == 'manual' && p.redirectUrl == null && p.kedaluwarsaPada == 0
+        && p.createdAt == request.time && p.updatedAt == request.time
+        && (status == 'success' ? p.dibayarPada == request.time : !('dibayarPada' in p))
+        && denda.orderIdTerakhir == orderId;
+    }
+
     match /pembayaran/{orderId} {
-      allow get, list: if isPraktikan() && resource.data.praktikanId == request.auth.uid;
-      allow write: if false;
+      allow get: if resource != null && ((isPraktikan() && resource.data.praktikanId == request.auth.uid)
+        || pemilikKelas(resource.data.classId));
+      allow list: if (isPraktikan() && resource.data.praktikanId == request.auth.uid)
+        || pemilikKelas(resource.data.classId);
+      allow create: if (isPraktikan() && request.resource.data.praktikanId == request.auth.uid
+          && pembayaranBaruValid(orderId, request.resource.data, 'pending')
+          && getAfter(dendaPath(request.resource.data.dendaId)).data.status == 'pending')
+        || (pemilikKelas(request.resource.data.classId)
+          && pembayaranBaruValid(orderId, request.resource.data, 'success')
+          && getAfter(dendaPath(request.resource.data.dendaId)).data.status == 'lunas');
+      allow update: if pemilikKelas(resource.data.classId)
+        && resource.data.status == 'pending'
+        && request.resource.data.updatedAt == request.time
+        && (
+          (request.resource.data.status == 'success' && request.resource.data.dibayarPada == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'dibayarPada'])
+            && getAfter(dendaPath(resource.data.dendaId)).data.status == 'lunas')
+          || (request.resource.data.status == 'failed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && getAfter(dendaPath(resource.data.dendaId)).data.status == 'gagal')
+        );
+      allow delete: if false;
     }
 
     // ---------- izin/{izinId}: pengajuan izin (SRS-010) & pemeriksaan (SRS-011) ----------

@@ -15,25 +15,25 @@ import { useDenda } from '../../features/pembayaran/hooks';
 import { formatRupiah, type Denda } from '../../features/pembayaran/kontrak';
 import { DendaStatusBadge } from '../../features/pembayaran/StatusPembayaranBadge';
 import type { ScreenProps } from '../../navigation/types';
-import { bayarDenda, formatPembayaranError } from '../../services/pembayaranService';
+import { ajukanPembayaran, formatPembayaranError } from '../../services/pembayaranService';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatTanggal } from '../../utils/date';
 
 type Props = ScreenProps<'Tagihan'>;
 
 const LABEL_TOMBOL: Partial<Record<Denda['status'], string>> = {
-  belum_dibayar: 'Bayar',
-  pending: 'Lanjutkan Pembayaran',
-  gagal: 'Bayar Ulang',
+  belum_dibayar: 'Saya Sudah Bayar',
+  gagal: 'Ajukan Ulang',
 };
 
 const KETERANGAN: Partial<Record<Denda['status'], string>> = {
-  pending: 'Menunggu konfirmasi Midtrans. Status diperbarui otomatis.',
-  gagal: 'Pembayaran sebelumnya gagal atau kedaluwarsa.',
+  belum_dibayar: 'Bayar denda langsung ke Aslab Lab, lalu tekan Saya Sudah Bayar.',
+  pending: 'Menunggu konfirmasi Aslab. Status diperbarui otomatis.',
+  gagal: 'Aslab belum menerima pembayaran ini. Hubungi Aslab, lalu ajukan ulang.',
   dibebaskan: 'Kamu dibebaskan dari denda ini.',
 };
 
-/** [SRS-027] Daftar tagihan denda praktikan dan pembayaran lewat Midtrans Snap (Sandbox). */
+/** [SRS-027] Daftar tagihan denda praktikan; pembayaran manual dikonfirmasi Aslab. */
 export function TagihanScreen({ navigation }: Props) {
   const { daftar, loading, error, dariCache, tersedia, ulangi } = useDenda();
   const toast = useToast();
@@ -46,13 +46,8 @@ export function TagihanScreen({ navigation }: Props) {
     if (diproses) return;
     setDiproses(denda.id);
     try {
-      const hasil = await bayarDenda(denda.id);
-      toast.show(
-        hasil === 'kembali'
-          ? 'Kembali dari Midtrans. Status tagihan diperbarui setelah pembayaran dikonfirmasi.'
-          : 'Halaman pembayaran ditutup. Status akan diperbarui bila pembayaran selesai.',
-        'info',
-      );
+      await ajukanPembayaran(denda.id);
+      toast.show('Pembayaran diajukan. Tagihan lunas setelah Aslab mengonfirmasi.', 'success');
     } catch (err) {
       toast.show(formatPembayaranError(err), 'error');
     } finally {
@@ -130,8 +125,8 @@ export function TagihanScreen({ navigation }: Props) {
                 {keterangan ? <Text style={styles.keterangan}>{keterangan}</Text> : null}
                 {tombol ? (
                   <Button
-                    label={diproses === item.id ? 'Menyiapkan pembayaran...' : tombol}
-                    icon="card-outline"
+                    label={diproses === item.id ? 'Mengirim...' : tombol}
+                    icon="checkmark-done-outline"
                     disabled={diproses !== null}
                     onPress={() => void bayar(item)}
                     style={styles.button}

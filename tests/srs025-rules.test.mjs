@@ -1,4 +1,5 @@
 import { before, after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, getDocs, collection, query, where } from 'firebase/firestore';
@@ -8,7 +9,7 @@ const require = createRequire(import.meta.url), serverRequire = createRequire(ne
 const load = require('./helpers/load-typescript.cjs');
 const sdk = serverRequire('firebase-admin/firestore');
 const { initializeApp, deleteApp } = serverRequire('firebase-admin/app');
-const { prosesPresensi, prosesIzinDisetujui } = load(new URL('../functions/src/denda-service.ts',import.meta.url).pathname, {'firebase-admin/firestore': sdk});
+const { prosesPresensi, prosesIzinDisetujui } = load(fileURLToPath(new URL('../functions/src/denda-service.ts', import.meta.url)), {'firebase-admin/firestore': sdk});
 let admin, db, app, staff, student, outsider;
 const edge = Date.parse('2026-11-30T08:05:00+07:00');
 const present = uid => `a~s~${uid}`;
@@ -77,8 +78,10 @@ test('only scoped staff and invoice owner can read; clients cannot forge classif
     await denied(updateDoc(doc(client,`denda/${present('student')}`),{nominal:1,status:'lunas'}));
     await denied(deleteDoc(doc(client,`denda/${present('student')}`)));
     await denied(setDoc(doc(client,'pembebasanDenda/forged'),{attendanceId:present('student')}));
-    await denied(getDoc(doc(client,`pembebasanDenda/${present('approval-first')}`)));
   }
+  // Penanda pembebasan hanya bisa dibaca praktikan pemiliknya dan staf Lab (dibutuhkan transaksi klasifikasi).
+  await denied(getDoc(doc(f.client('other'),`pembebasanDenda/${present('approval-first')}`)));
+  await denied(getDoc(doc(outsider,`pembebasanDenda/${present('approval-first')}`)));
 });
 test('missing Lab policy fails atomically and retries after configuration is available',options,async()=>{
   await seedAttendance('missing-policy');await db.doc('classes/a').update({nominalDenda:sdk.FieldValue.delete()});
