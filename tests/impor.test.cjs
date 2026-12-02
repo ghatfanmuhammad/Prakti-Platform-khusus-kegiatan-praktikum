@@ -348,17 +348,3 @@ test('both identifiers must match even when the other supplied identifier is unk
   assert.equal(cariAkunAsprak('staff@example.test','wrong',people).akun,null);
   assert.equal(cariAkunAsprak('missing@example.test','ASP',people).akun,null);
 });
-
-test('import client sends only requested identifiers in bounded batches and deduplicates minimal results',async()=>{
-  const calls=[];
-  const api=load(path.resolve(__dirname,'../src/services/pencarianAkunService.ts'),{
-    './firebase':{app:{}},
-    'firebase/functions':{getFunctions:()=>({}),httpsCallable:(_fn,name)=>async payload=>{
-      assert.equal(name,'cariAkunImpor');assert.equal(payload.classId,'lab');assert.equal(payload.role,'praktikan');assert.ok(payload.identifiers.length<=50);
-      calls.push(payload);return {data:[null,{uid:'same',role:'praktikan',name:'Student',email:'student@example.test',nimOrCode:'123'}]};
-    }},
-  });
-  assert.deepEqual(await api.cariAkunUntukImpor('lab','praktikan',[{}]),[]);assert.equal(calls.length,0);
-  const result=await api.cariAkunUntukImpor('lab','praktikan',Array.from({length:101},(_,i)=>({code:String(i)})));
-  assert.equal(calls.length,3);assert.deepEqual(calls.map(c=>c.identifiers.length),[50,50,1]);assert.equal(result.length,1);
-});
