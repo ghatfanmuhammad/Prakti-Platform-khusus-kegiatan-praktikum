@@ -1,4 +1,5 @@
 import { before, after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import * as firestore from 'firebase/firestore';
@@ -21,7 +22,7 @@ before(async () => {
 });
 after(() => f.close());
 const load = createRequire(import.meta.url)('./helpers/load-typescript.cjs');
-const repository = db => load(new URL('../src/features/data-praktikum/repository.ts', import.meta.url).pathname, { 'firebase/firestore': firestore, '../../services/firebase': { auth: { currentUser: { uid: 'staff' } }, db } });
+const repository = db => load(fileURLToPath(new URL('../src/features/data-praktikum/repository.ts', import.meta.url)), { 'firebase/firestore': firestore, '../../services/firebase': { auth: { currentUser: { uid: 'staff' } }, db } });
 function nextStatus(db, status, operation) {
   return new Promise((resolve,reject) => {
     const timer = setTimeout(() => { stop(); reject(new Error(`No real-time ${status}`)); }, 8000);
