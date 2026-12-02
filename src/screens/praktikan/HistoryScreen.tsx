@@ -5,7 +5,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { LABEL_DENDA, formatRupiah } from '../../features/pembayaran/kontrak';
-import { useDenda } from '../../features/pembayaran/useDenda';
+import { useDenda } from '../../features/pembayaran/hooks';
 import { LABEL_REKAP } from '../../features/asisten/rekap';
 import { useCurrentPraktikan, usePrakti } from '../../context/PraktiContext';
 import { PracticumLoading } from '../../features/data-praktikum/PracticumLoading';
@@ -19,9 +19,9 @@ type Props = ScreenProps<'History'>;
 
 export function HistoryScreen({ navigation }: Props) {
   const praktikan = useCurrentPraktikan();
-  const { sesi, presensi, practicum, retryPracticum } = usePrakti();
+  const { sesi, presensi, retryPracticum } = usePrakti();
   const status = useStatusPresensi();
-  const denda = useDenda(praktikan?.id, !!practicum, 0);
+  const denda = useDenda();
   if (!praktikan) return null;
 
   // SRS-009: jangan tampilkan "Belum ada riwayat" sebelum data presensi benar-benar termuat.
@@ -29,7 +29,7 @@ export function HistoryScreen({ navigation }: Props) {
     return (
       <View style={styles.root}>
         <AppHeader subtitle="Riwayat Kehadiran" onBack={navigation.goBack} />
-        <PracticumLoading error={status.error ?? denda.error} onRetry={() => { retryPracticum(); denda.retry(); }} />
+        <PracticumLoading error={status.error ?? denda.error} onRetry={() => { retryPracticum(); denda.ulangi(); }} />
       </View>
     );
   }
@@ -52,7 +52,7 @@ export function HistoryScreen({ navigation }: Props) {
           />
         }
         renderItem={({ item }) => {
-          const tagihan = denda.data.find(d => d.attendanceId === `${item.sesi.id}~${praktikan.id}`);
+          const tagihan = denda.daftar.find(d => d.attendanceId === `${item.sesi.id}~${praktikan.id}`);
           return (
           <View style={styles.card}>
             <Ionicons name="checkmark-circle" size={28} color={colors.success} />

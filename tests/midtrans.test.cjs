@@ -245,3 +245,7 @@ test('nominal Status API yang tidak cocok ditolak; order tidak dikenal diabaikan
   assert.equal(asing.kode, 200);
   assert.equal((await pembayaran.terimaNotifikasi(db, { order_id: 'x' }, KEY, klien())).kode, 400);
 });
+
+test('waived invoice is final even for successful late or repeated webhooks',()=>{
+  for(const status of ['pending','failed','success']) for(const order of ['LAMA','BARU']) assert.equal(midtrans.statusDendaSetelah({status:'dibebaskan',orderIdTerakhir:'BARU'},order,status),null);
+});

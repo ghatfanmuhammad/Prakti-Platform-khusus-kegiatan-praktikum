@@ -1,3 +1,5 @@
+> Catatan historis. Status integrasi dan hasil tes terbaru: [Sprint-4-integrasi.md](Sprint-4-integrasi.md). Lookup akun dan guard webhook kini sudah diimplementasikan.
+
 # Verifikasi Sprint 4 — Raihan
 
 Base: origin/main b278e6d. PR #14 (3e78772), #16 (262afd5), #17 (b30d8b1), dan #18 sudah menjadi ancestor. PR #17 sudah merged sehingga revisi verifikasi dibuat sebagai PR #19, dengan tautan pada deskripsi #17. Seluruh perubahan berada pada branch fitur berurutan; tidak ada merge/deploy/migrasi produksi.
