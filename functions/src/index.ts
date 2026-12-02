@@ -4,6 +4,7 @@ import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/fire
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { dispatchNotification, NotificationError, notifikasiDendaBaru, notifikasiPembayaran } from './dispatcher';
+import { cariAkunImpor as prosesCariAkunImpor } from './pencarian-akun';
 import { PembayaranError, klienMidtrans } from './midtrans';
 import { buatTransaksi as prosesBuatTransaksi, terimaNotifikasi } from './pembayaran';
 
@@ -70,4 +71,11 @@ export const notifikasiDendaDibuat = onDocumentCreated('denda/{dendaId}', async 
 
 export const notifikasiPembayaranBerubah = onDocumentUpdated('pembayaran/{orderId}', async (event) => {
   await notifikasiPembayaran(event.data?.before.data(), event.data?.after.data(), { read });
+});
+
+export { klasifikasiKehadiran, bebaskanDendaIzin } from './denda';
+
+// Authorized exact lookup for imports; never expose a global profile listing.
+export const cariAkunImpor = onCall(async request => {
+  return prosesCariAkunImpor(db, request.auth ? { uid:request.auth.uid,email:request.auth.token.email,verified:request.auth.token.email_verified === true } : undefined, request.data);
 });

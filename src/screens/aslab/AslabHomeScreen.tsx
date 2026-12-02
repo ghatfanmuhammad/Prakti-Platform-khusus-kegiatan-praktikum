@@ -31,6 +31,7 @@ export function AslabHomeScreen({ navigation }: Props) {
 
         <MenuGrid
           items={[
+            { key: 'dashboard', label: 'Dashboard', icon: 'stats-chart-outline', onPress: () => navigation.navigate('Dashboard') },
             {
               key: 'kelolalab',
               label: 'Kelola Lab',

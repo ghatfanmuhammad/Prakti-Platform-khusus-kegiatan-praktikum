@@ -43,7 +43,7 @@ export function HasilAIBox({ izin, onKlasifikasiUlang, memproses = false }: Prop
       )}
 
       <Text style={styles.disclaimer}>
-        Informasi pendukung saja. Keputusan tetap di tangan asisten.
+        Informasi pendukung saja. Keputusan tetap di tangan Asprak.
       </Text>
 
       {!berhasil && onKlasifikasiUlang ? (

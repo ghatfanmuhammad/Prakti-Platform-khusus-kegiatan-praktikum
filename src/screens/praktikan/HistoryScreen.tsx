@@ -3,6 +3,10 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
+import { StatusBadge } from '../../components/StatusBadge';
+import { LABEL_DENDA, formatRupiah } from '../../features/pembayaran/kontrak';
+import { useDenda } from '../../features/pembayaran/hooks';
+import { LABEL_REKAP } from '../../features/asisten/rekap';
 import { useCurrentPraktikan, usePrakti } from '../../context/PraktiContext';
 import { PracticumLoading } from '../../features/data-praktikum/PracticumLoading';
 import { useStatusPresensi } from '../../features/presensi/useStatusPresensi';
@@ -15,16 +19,17 @@ type Props = ScreenProps<'History'>;
 
 export function HistoryScreen({ navigation }: Props) {
   const praktikan = useCurrentPraktikan();
-  const { sesi, presensi } = usePrakti();
+  const { sesi, presensi, retryPracticum } = usePrakti();
   const status = useStatusPresensi();
+  const denda = useDenda();
   if (!praktikan) return null;
 
   // SRS-009: jangan tampilkan "Belum ada riwayat" sebelum data presensi benar-benar termuat.
-  if (status.loading || status.error) {
+  if (status.loading || status.error || denda.loading || denda.error) {
     return (
       <View style={styles.root}>
         <AppHeader subtitle="Riwayat Kehadiran" onBack={navigation.goBack} />
-        <PracticumLoading error={status.error} onRetry={status.retry} />
+        <PracticumLoading error={status.error ?? denda.error} onRetry={() => { retryPracticum(); denda.ulangi(); }} />
       </View>
     );
   }
@@ -46,7 +51,9 @@ export function HistoryScreen({ navigation }: Props) {
             description="Riwayat muncul setelah kamu melakukan presensi."
           />
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const tagihan = denda.daftar.find(d => d.attendanceId === `${item.sesi.id}~${praktikan.id}`);
+          return (
           <View style={styles.card}>
             <Ionicons name="checkmark-circle" size={28} color={colors.success} />
             <View style={styles.text}>
@@ -55,9 +62,12 @@ export function HistoryScreen({ navigation }: Props) {
               </Text>
               <Text style={styles.meta}>{formatTanggal(item.sesi.tanggal)}</Text>
               <Text style={styles.time}>Hadir pukul {formatJamDetik(item.presensi.waktuHadir)}</Text>
+              <StatusBadge label={LABEL_REKAP[item.presensi.statusWaktu ?? 'diproses']} tone={item.presensi.statusWaktu === 'terlambat' ? 'warning' : item.presensi.statusWaktu ? 'success' : 'neutral'} />
+              {item.presensi.statusWaktu === 'terlambat' && <Text style={styles.meta}>{item.presensi.menitTerlambat} menit melewati toleransi</Text>}
+              {tagihan && <><Text style={styles.meta}>{formatRupiah(tagihan.nominal)}</Text><StatusBadge label={LABEL_DENDA[tagihan.status]} tone={tagihan.status === 'lunas' ? 'success' : tagihan.status === 'dibebaskan' ? 'neutral' : tagihan.status === 'gagal' ? 'danger' : 'warning'} /></>}
             </View>
           </View>
-        )}
+        ); }}
       />
     </View>
   );

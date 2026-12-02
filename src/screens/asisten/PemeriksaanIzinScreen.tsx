@@ -33,10 +33,7 @@ export function PemeriksaanIzinScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const { sesi } = usePrakti();
   const sessionKey = sesi.map((item) => item.id).sort().join(',');
-  const [daftarIzin, setDaftarIzin] = useState<PengajuanIzin[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [errorKoneksi, setErrorKoneksi] = useState<string | null>(null);
-  const [dariCache, setDariCache] = useState<boolean>(false);
+  const [result, setResult] = useState<{ key: string; daftar: PengajuanIzin[]; dariCache: boolean; error: string | null }>();
   // Dinaikkan saat tombol "Coba Lagi" ditekan untuk memasang ulang listener
   const [percobaan, setPercobaan] = useState<number>(0);
 
@@ -46,27 +43,19 @@ export function PemeriksaanIzinScreen({ navigation }: { navigation: any }) {
   const [processing, setProcessing] = useState<boolean>(false);
   const [reklasifikasiId, setReklasifikasiId] = useState<string | null>(null);
 
+  const scope = `${asisten?.id ?? ''}:${sessionKey}:${percobaan}`;
+  const current = result?.key === scope ? result : null;
+  const daftarIzin = current?.daftar ?? [];
+  const loading = !current;
+  const errorKoneksi = current?.error ?? null;
+  const dariCache = current?.dariCache ?? false;
   useEffect(() => {
-    setLoading(true);
-    setErrorKoneksi(null);
-
-    // Berlangganan data izin real-time via Firestore (SRS-011)
-    const unsubscribe = subscribeDaftarIzin(
-      sessionKey ? sessionKey.split(',') : [],
-      ({ daftar, dariCache: cache }) => {
-        setDaftarIzin(daftar);
-        setDariCache(cache);
-        setLoading(false);
-      },
-      (err) => {
-        console.warn('Gagal memuat izin real-time:', err);
-        setErrorKoneksi(formatIzinError(err));
-        setLoading(false);
-      },
-    );
-
-    return () => unsubscribe();
-  }, [percobaan, sessionKey]);
+    let active = true;
+    const stop = subscribeDaftarIzin(sessionKey ? sessionKey.split(',') : [],
+      ({ daftar, dariCache }) => { if (active) setResult({ key:scope,daftar,dariCache,error:null }); },
+      err => { if (active) setResult({ key:scope,daftar:[],dariCache:false,error:formatIzinError(err) }); });
+    return () => { active=false; stop(); };
+  }, [scope,sessionKey]);
 
   const tutupKonfirmasi = () => {
     setSelectedIzin(null);

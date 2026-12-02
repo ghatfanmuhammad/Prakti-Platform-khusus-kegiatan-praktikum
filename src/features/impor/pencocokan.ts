@@ -159,6 +159,7 @@ export function cariAkunPraktikan(
   if (!matched) {
     return { akun: null, error: 'Akun praktikan belum terdaftar di sistem.' };
   }
+  if ((nimBersih && norm(matched.nimOrCode) !== nimBersih) || (emailBersih && norm(matched.email) !== emailBersih)) return { akun:null,error:'NIM dan email tidak cocok dengan akun yang sama.' };
   if (matched.role !== 'praktikan') {
     return { akun: null, error: `Akun terdaftar sebagai ${matched.role}, bukan praktikan.` };
   }
@@ -271,6 +272,7 @@ export function cariAkunAsprak(
   if (!matched) {
     return { akun: null, error: 'Akun Asprak belum terdaftar di sistem.' };
   }
+  if ((kodeBersih && norm(matched.nimOrCode) !== kodeBersih) || (emailBersih && norm(matched.email) !== emailBersih)) return { akun:null,error:'Email dan kode tidak cocok dengan akun yang sama.' };
   if (matched.role !== 'asprak') {
     return { akun: null, error: `Hanya akun berperan Asprak yang bisa ditugaskan (peran akun: ${matched.role}).` };
   }

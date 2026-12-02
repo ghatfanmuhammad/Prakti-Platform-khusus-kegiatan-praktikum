@@ -166,7 +166,7 @@ test('four notification events commit to Firestore and target only class members
   process.env.FIREBASE_CONFIG = JSON.stringify({ projectId });
   const serverRequire = createRequire(new URL('../functions/package.json', import.meta.url));
   const { kirimNotifikasi } = serverRequire('./lib/functions/src/index.js');
-  const serverCall = (uid, data) => kirimNotifikasi.run({ data, auth: uid ? { uid } : undefined });
+  const serverCall = (uid, data) => kirimNotifikasi.run({ data, auth: uid ? { uid, token:{email:`${uid}@example.test`,email_verified:true} } : undefined });
   const api = load(fileURLToPath(new URL('../src/features/notifikasi/aksi.ts', import.meta.url)), {
     'firebase/firestore': firestore, '../../services/firebase': firebase, './firebase': firebase,
     './aiService': {},
@@ -317,7 +317,7 @@ test(
 test('assistant creates and deletes a scheduled session in atomic writes', options, async () => {
   const classRef = doc(labOwner, 'classes/crud');
   await setDoc(classRef, { ...klass('CRUD'), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-  await setDoc(doc(labOwner, 'pengampu/crud~assistant'), { classId: 'crud', uid: 'assistant', createdAt: serverTimestamp() });
+  await setDoc(doc(labOwner, 'pengampu/crud~assistant'), { classId: 'crud', uid: 'assistant', nama:'Asprak',kode:'ASP',createdAt:serverTimestamp(),updatedAt:serverTimestamp() });
   const scheduleRef = doc(assistant, 'classes/crud/schedules/thursday');
   const session = doc(assistant, 'classes/crud/sessions/first');
   const addSchedule = writeBatch(assistant);
@@ -499,7 +499,7 @@ test(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await setDoc(doc(labOwner, 'pengampu/lab-sched~assistant'), { classId: 'lab-sched', uid: 'assistant', createdAt: serverTimestamp() });
+    await setDoc(doc(labOwner, 'pengampu/lab-sched~assistant'), { classId: 'lab-sched', uid: 'assistant', nama:'Asprak',kode:'ASP',createdAt:serverTimestamp(),updatedAt:serverTimestamp() });
     const schedRef = doc(assistant, 'classes/lab-sched/schedules/friday');
 
     const addSchedule = writeBatch(assistant);
