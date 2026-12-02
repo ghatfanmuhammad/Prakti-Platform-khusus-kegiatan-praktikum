@@ -31,7 +31,7 @@ export function ScheduleScreen({ navigation }: Props) {
   const [filter, setFilter] = useState<Filter>('semua');
 
   const milik =
-    currentUser?.role === 'asprak' && !practicum && !practicum
+    currentUser?.role === 'asprak' && !practicum
       ? sesiMilikAsisten(sesi, currentUser.asisten.id)
       : urutkanSesi(sesi);
   const data = filter === 'semua' ? milik : milik.filter((s) => s.status === filter);
@@ -45,8 +45,8 @@ export function ScheduleScreen({ navigation }: Props) {
       <AppHeader subtitle="Jadwal Praktikum" onBack={navigation.goBack} />
       {practicum ? (
         <Button
-          label={currentUser?.role === 'asprak' && !practicum ? 'Kelola data praktikum' : 'Lihat jadwal per kelas'}
-          icon={currentUser?.role === 'asprak' && !practicum ? 'settings-outline' : 'list-outline'}
+          label={currentUser?.role === 'asprak' ? 'Kelola data praktikum' : 'Lihat jadwal per kelas'}
+          icon={currentUser?.role === 'asprak' ? 'settings-outline' : 'list-outline'}
           variant="outline"
           style={styles.manage}
           onPress={() => setShowData(true)}
@@ -71,7 +71,7 @@ export function ScheduleScreen({ navigation }: Props) {
             }
             renderItem={({ item }) => {
               let footer = null;
-              if (currentUser?.role === 'asprak' && !practicum) {
+              if (currentUser?.role === 'asprak') {
                 footer = (
                   <Text style={styles.footer}>
                     {presensiSesi(presensi, item.id).length}/{pesertaSesi(item).length} hadir

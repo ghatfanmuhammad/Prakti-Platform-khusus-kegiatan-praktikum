@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { useAppNavigation } from '../../navigation/useAppNavigation';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useToast } from '../../components/Toast';
 import { usePrakti } from '../../context/PraktiContext';
+import type { AppStackParamList } from '../../navigation/types';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { Sesi } from '../../types';
 import { buatIsiQr } from '../../utils/qr';
@@ -18,7 +20,7 @@ import { OpenSessionSheet } from './OpenSessionSheet';
 
 /** Kontrol sesi untuk asisten: buka, lihat kode dan jumlah hadir, rekap, tutup. */
 export function AsistenSessionPanel({ sesi }: { sesi: Sesi }) {
-  const navigation = useAppNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const { presensi, pesertaSesi, bukaSesi, tutupSesi } = usePrakti();
   const toast = useToast();
   const [sheetVisible, setSheetVisible] = useState(false);
