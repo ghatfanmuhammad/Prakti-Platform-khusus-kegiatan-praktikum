@@ -13,9 +13,14 @@ export const BATAS_PESAN_PER_PERMINTAAN = 100;
 
 export type DataNotifikasi =
   | { jenis: 'sesi_dibuka'; sesiId: string }
+  | { jenis: 'sesi_dibuka_staf'; sesiId: string }
   | { jenis: 'jadwal_berubah'; classId: string }
   | { jenis: 'keputusan_izin'; izinId: string }
+  | { jenis: 'izin_baru'; izinId: string }
+  | { jenis: 'presensi_masuk'; sesiId: string }
   | { jenis: 'denda_baru'; dendaId: string }
+  | { jenis: 'denda_staf'; dendaId: string }
+  | { jenis: 'konfirmasi_pembayaran'; dendaId: string }
   | { jenis: 'pembayaran_berhasil' | 'pembayaran_gagal' | 'pembayaran_tertunda'; orderId: string };
 
 export interface IsiNotifikasi {
@@ -65,6 +70,17 @@ export function pesanSesiDibuka(sesi: SesiRingkas): IsiNotifikasi {
       `${sesi.praktikum} · Kelas ${sesi.kelas}${materi ? ` (${materi})` : ''} sudah dibuka di ${sesi.ruang}, ` +
       `${sesi.mulai}–${sesi.selesai}. Segera lakukan presensi.`,
     data: { jenis: 'sesi_dibuka', sesiId: sesi.id },
+  };
+}
+
+export function pesanSesiDibukaStaf(sesi: SesiRingkas): IsiNotifikasi {
+  const materi = sesi.topik || sesi.modul;
+  return {
+    title: 'Sesi praktikum dibuka',
+    body:
+      `${sesi.praktikum} · Kelas ${sesi.kelas}${materi ? ` (${materi})` : ''} sedang berlangsung di ${sesi.ruang}, ` +
+      `${sesi.mulai}–${sesi.selesai}.`,
+    data: { jenis: 'sesi_dibuka_staf', sesiId: sesi.id },
   };
 }
 
@@ -120,6 +136,35 @@ export function pesanKeputusanIzin(izin: {
   };
 }
 
+export function pesanIzinBaru(izin: {
+  id: string;
+  praktikanNama: string;
+  sesiNama: string;
+}): IsiNotifikasi {
+  return {
+    title: 'Pengajuan izin baru',
+    body: `${izin.praktikanNama} mengajukan izin untuk ${izin.sesiNama}.`,
+    data: { jenis: 'izin_baru', izinId: izin.id },
+  };
+}
+
+export function pesanPresensiMasuk(presensi: {
+  sesiId: string;
+  praktikanNama: string;
+  sesiNama: string;
+  statusWaktu?: string;
+  menitTerlambat?: number;
+}): IsiNotifikasi {
+  const terlambat = presensi.statusWaktu === 'terlambat';
+  return {
+    title: terlambat ? 'Presensi terlambat' : 'Presensi masuk',
+    body: terlambat
+      ? `${presensi.praktikanNama} presensi terlambat ${presensi.menitTerlambat ?? 0} menit pada ${presensi.sesiNama}.`
+      : `${presensi.praktikanNama} melakukan presensi pada ${presensi.sesiNama}.`,
+    data: { jenis: 'presensi_masuk', sesiId: presensi.sesiId },
+  };
+}
+
 // ---------- SRS-029: denda & pembayaran (dikirim oleh trigger server) ----------
 
 export function pesanDendaBaru(denda: { id: string; sesiNama: string; menitTerlambat: number; nominal: number }): IsiNotifikasi {
@@ -129,6 +174,33 @@ export function pesanDendaBaru(denda: { id: string; sesiNama: string; menitTerla
       `Kamu terlambat ${denda.menitTerlambat} menit pada ${denda.sesiNama}. ` +
       `Denda ${formatRupiah(denda.nominal)} dapat dibayar di menu Tagihan.`,
     data: { jenis: 'denda_baru', dendaId: denda.id },
+  };
+}
+
+export function pesanKonfirmasiPembayaran(denda: {
+  id: string;
+  praktikanNama: string;
+  sesiNama: string;
+  nominal: number;
+}): IsiNotifikasi {
+  return {
+    title: 'Konfirmasi pembayaran denda',
+    body: `${denda.praktikanNama} mengajukan pembayaran denda ${formatRupiah(denda.nominal)} untuk ${denda.sesiNama}. Konfirmasi di Dashboard.`,
+    data: { jenis: 'konfirmasi_pembayaran', dendaId: denda.id },
+  };
+}
+
+export function pesanDendaStaf(denda: {
+  id: string;
+  praktikanNama: string;
+  sesiNama: string;
+  menitTerlambat: number;
+  nominal: number;
+}): IsiNotifikasi {
+  return {
+    title: 'Tagihan denda baru',
+    body: `${denda.praktikanNama} terlambat ${denda.menitTerlambat} menit pada ${denda.sesiNama} (${formatRupiah(denda.nominal)}).`,
+    data: { jenis: 'denda_staf', dendaId: denda.id },
   };
 }
 

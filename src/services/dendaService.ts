@@ -44,9 +44,13 @@ export async function klasifikasiPresensi(attendanceId: string): Promise<HasilKl
     // Tanpa nominal denda yang sah, tagihan tidak bisa dibuat; klasifikasi ditunda sampai Lab diatur.
     if (!jadwal || !nominalDendaValid(kelas.nominalDenda)) return 'kebijakan_belum_lengkap';
 
+    // Security Rules menghitung keterlambatan sampai tingkat nanodetik; bila ada sisa < 1 ms, bulatkan ke atas.
+    const extraNs = typeof waktuHadir.nanoseconds === 'number' ? waktuHadir.nanoseconds % 1_000_000 : 0;
+    const waktuHadirMs = waktuHadir.toMillis() + (extraNs > 0 ? 1 : 0);
+
     let hasil;
     try {
-      hasil = hitungKeterlambatan(waktuHadir.toMillis(), mulaiSesiMs(sesi.tanggal, jadwal.mulai), toleransiLab(kelas.toleransiMenit));
+      hasil = hitungKeterlambatan(waktuHadirMs, mulaiSesiMs(sesi.tanggal, jadwal.mulai), toleransiLab(kelas.toleransiMenit));
     } catch {
       return 'kebijakan_belum_lengkap';
     }
@@ -58,7 +62,7 @@ export async function klasifikasiPresensi(attendanceId: string): Promise<HasilKl
     const denda: Omit<Denda, 'id'> = {
       ...ids,
       attendanceId,
-      sesiNama: `${kelas.namaPraktikum} · ${sesi.modul}`,
+      sesiNama: `${kelas.namaPraktikum} · ${sesi.modul}`.slice(0, 200),
       tanggal: sesi.tanggal,
       menitTerlambat: hasil.menitTerlambat,
       nominal: kelas.nominalDenda,

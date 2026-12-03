@@ -1,8 +1,8 @@
 /**
- * [SRS-017/SRS-018] Status push notification untuk praktikan yang login dengan Firebase.
+ * [SRS-017/SRS-018] Status notifikasi lokal untuk praktikan, Asprak, dan Aslab yang login dengan Firebase.
  * - Meminta izin notifikasi setelah login, lalu menampilkan notifikasi lokal saat data berubah.
  * - Memeriksa ulang saat aplikasi kembali aktif (mis. setelah izin diaktifkan di Pengaturan).
- * - Membuka layar terkait saat notifikasi diketuk.
+ * - Membuka layar terkait sesuai peran saat notifikasi diketuk.
  */
 import * as Notifications from 'expo-notifications';
 import {
@@ -19,19 +19,23 @@ import { AppState, Platform } from 'react-native';
 
 import { usePrakti } from '../../context/PraktiContext';
 import { router, useRootNavigationState } from 'expo-router';
+import type { Role } from '../../types';
+import { canOpenRoute, ROLE_LABELS, userUid } from '../auth/roles';
 import { ruteNotifikasi } from './aksi';
 import { lepasRegistrasi, sinkronkanPerangkat } from './sinkronisasiPush';
 import type { DataNotifikasi } from './pesan';
 import { aturTampilanNotifikasi, type StatusPush } from './registrasiPush';
 import { useResponNotifikasi } from './useResponNotifikasi';
-import { usePemantauNotifikasi } from './usePemantauNotifikasi';
+import { tampilkanNotifikasiSistem, usePemantauNotifikasi } from './usePemantauNotifikasi';
 
 aturTampilanNotifikasi();
 
 interface NotifikasiContextValue {
-  /** null bila notifikasi tidak relevan (asisten atau mode demo). */
+  /** null bila notifikasi tidak relevan (belum login atau mode demo). */
   status: StatusPush | null;
   daftarUlang: () => void;
+  /** Mengirim satu notifikasi uji coba ke perangkat ini; mengembalikan pesan galat bila gagal. */
+  tesNotifikasi: () => Promise<string | null>;
   /** Dipanggil sebelum logout agar perangkat berhenti menerima notifikasi akun ini. */
   lepasPerangkat: () => Promise<void>;
 }
@@ -40,8 +44,9 @@ const NotifikasiContext = createContext<NotifikasiContextValue | null>(null);
 
 export function NotifikasiProvider({ children }: { children: ReactNode }) {
   const { currentUser, practicum } = usePrakti();
-  // Hanya praktikan yang login Firebase (bukan mode demo) yang menerima push
-  const uid = currentUser?.role === 'praktikan' && practicum ? currentUser.praktikan.id : null;
+  // Semua akun yang login dengan Firebase (praktikan, asprak, aslab) mendapat notifikasi lokal; mode demo tidak.
+  const role = currentUser && practicum ? currentUser.role : null;
+  const uid = currentUser && practicum ? userUid(currentUser) : null;
   const [hasil, setHasil] = useState<{ uid: string; status: StatusPush } | null>(null);
   const berjalan = useRef<Promise<void> | null>(null);
   const permintaan = useRef(0);
@@ -91,49 +96,63 @@ export function NotifikasiProvider({ children }: { children: ReactNode }) {
 
   const daftarUlang = useCallback(() => void daftar(true), [daftar]);
 
+  const tesNotifikasi = useCallback(async () => {
+    if (Platform.OS === 'web') return 'Notifikasi hanya tersedia di aplikasi Android/iOS.';
+    const labelPeran = role ? ROLE_LABELS[role] : 'Pengguna';
+    return tampilkanNotifikasiSistem({
+      title: 'Tes Notifikasi PRAKTI',
+      body: `Notifikasi untuk akun ${labelPeran} siap ditampilkan di perangkat ini.`,
+    });
+  }, [role]);
+
   const lepasPerangkat = useCallback(async () => {
     sedangKeluar.current = true;
     permintaan.current++;
     await berjalan.current;
-    if (!uid) return;
+    if (!uid || role !== 'praktikan') return;
     try {
       await lepasRegistrasi(uid);
     } catch (err) {
       console.warn('Gagal menghapus token push:', err);
     }
-  }, [uid]);
+  }, [uid, role]);
 
-  useBukaLayarDariNotifikasi(uid);
-  usePemantauNotifikasi(uid, status?.kind === 'aktif');
+  useBukaLayarDariNotifikasi(uid, role);
+  usePemantauNotifikasi(uid, role, status?.kind === 'aktif', status?.kind === 'memeriksa');
 
   return (
-    <NotifikasiContext.Provider value={{ status, daftarUlang, lepasPerangkat }}>
+    <NotifikasiContext.Provider value={{ status, daftarUlang, tesNotifikasi, lepasPerangkat }}>
       {children}
     </NotifikasiContext.Provider>
   );
 }
 
 /** Mengetuk notifikasi membuka layar terkait (juga saat aplikasi dibuka dari notifikasi). */
-function useBukaLayarDariNotifikasi(uid: string | null) {
+function useBukaLayarDariNotifikasi(uid: string | null, role: Role | null) {
   const respons = useResponNotifikasi();
   const rootNavigation = useRootNavigationState();
   const ditangani = useRef<string | null>(null);
   const [percobaan, setPercobaan] = useState(0);
 
   useEffect(() => {
-    if (!uid || !respons || respons.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    if (!uid || !role || !respons || respons.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const id = respons.notification.request.identifier;
     if (ditangani.current === id) return;
-    // Navigator praktikan bisa belum siap sesaat setelah login dipulihkan
+    // Navigator bisa belum siap sesaat setelah login dipulihkan
     if (!rootNavigation?.key) {
       if (percobaan >= 20) return;
       const timer = setTimeout(() => setPercobaan((n) => n + 1), 300);
       return () => clearTimeout(timer);
     }
     ditangani.current = id;
-    const rute = ruteNotifikasi(respons.notification.request.content.data as Partial<DataNotifikasi> | undefined);
-    if (rute) router.push({ pathname: '/[role]/[screen]', params: { role: 'praktikan', ...rute } });
-  }, [uid, respons, percobaan, rootNavigation?.key]);
+    const rute = ruteNotifikasi(
+      respons.notification.request.content.data as Partial<DataNotifikasi> | undefined,
+      role,
+    );
+    if (rute && canOpenRoute(role, rute.screen)) {
+      router.push({ pathname: '/[role]/[screen]', params: { role, ...rute } });
+    }
+  }, [uid, role, respons, percobaan, rootNavigation?.key]);
 }
 
 export function useNotifikasi(): NotifikasiContextValue {

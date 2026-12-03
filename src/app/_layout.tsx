@@ -18,7 +18,7 @@ function Routes() {
   </Stack>;
 }
 export default function RootLayout() {
-  return <SafeAreaProvider><PraktiProvider><NotifikasiProvider><ToastProvider>
+  return <SafeAreaProvider><PraktiProvider><ToastProvider><NotifikasiProvider>
     <StatusBar style="light" /><Routes />
-  </ToastProvider></NotifikasiProvider></PraktiProvider></SafeAreaProvider>;
+  </NotifikasiProvider></ToastProvider></PraktiProvider></SafeAreaProvider>;
 }

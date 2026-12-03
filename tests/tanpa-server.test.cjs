@@ -89,3 +89,47 @@ test('kategori yang belum pernah dimuat dijadikan acuan, bukan dianggap baru', (
 test('ringkasan untuk staf menjelaskan notifikasi lokal', () => {
   assert.match(pesan.ringkasHasil({ penerima: 0, terkirim: 0, tanpaToken: 0, gagal: 0, lokal: true }), /^Praktikan mendapat notifikasi di aplikasi PRAKTI/);
 });
+
+test('notifikasi lokal untuk Asprak mendeteksi izin baru, presensi masuk, dan perubahan jadwal', () => {
+  const awal = data({ presensi: {} });
+  const acuan = pemantau.ringkasKeadaan(awal);
+  assert.deepEqual(pemantau.deteksiPerubahanStaf('asprak', null, awal), []);
+  const baru = data({
+    izin: {
+      ...awal.izin,
+      i2: { status: 'Menunggu', sesiNama: 'Basis Data M1', praktikanNama: 'Bayu' },
+    },
+    presensi: {
+      'a~s~u1': { sesiId: 'a~s', praktikanNama: 'Bayu', sesiNama: 'Basis Data · Kelas A', statusWaktu: 'terlambat', menitTerlambat: 4 },
+    },
+    jadwal: { 'a~j': { ...awal.jadwal['a~j'], ruangan: 'Lab 3' } },
+  });
+  const notif = pemantau.deteksiPerubahanStaf('asprak', acuan, baru);
+  assert.deepEqual(notif.map((n) => n.data), [
+    { jenis: 'izin_baru', izinId: 'i2' },
+    { jenis: 'jadwal_berubah', classId: 'a' },
+    { jenis: 'presensi_masuk', sesiId: 'a~s' },
+  ]);
+  assert.equal(notif[2].title, 'Presensi terlambat');
+});
+
+test('notifikasi lokal untuk Aslab mendeteksi konfirmasi pembayaran denda, tagihan baru, izin baru, dan sesi dibuka', () => {
+  const awal = data();
+  const acuan = pemantau.ringkasKeadaan(awal);
+  const tagihan = { status: 'belum_dibayar', sesiNama: 'Basis Data M1', praktikanNama: 'Bayu', menitTerlambat: 5, nominal: 5000 };
+  const denganTagihan = data({ denda: { d1: tagihan } });
+  const notifBaru = pemantau.deteksiPerubahanStaf('aslab', acuan, denganTagihan);
+  assert.deepEqual(notifBaru.map((n) => n.data), [{ jenis: 'denda_staf', dendaId: 'd1' }]);
+
+  const acuanTagihan = pemantau.ringkasKeadaan(denganTagihan);
+  const ajukanBayar = data({
+    denda: { d1: { ...tagihan, status: 'pending' } },
+    sesi: { 'a~s': { ...awal.sesi['a~s'], status: 'dibuka' } },
+  });
+  const notifPending = pemantau.deteksiPerubahanStaf('aslab', acuanTagihan, ajukanBayar);
+  assert.deepEqual(notifPending.map((n) => n.data), [
+    { jenis: 'konfirmasi_pembayaran', dendaId: 'd1' },
+    { jenis: 'sesi_dibuka_staf', sesiId: 'a~s' },
+  ]);
+  assert.equal(notifPending[0].title, 'Konfirmasi pembayaran denda');
+});

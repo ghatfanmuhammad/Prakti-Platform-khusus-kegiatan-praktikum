@@ -9,6 +9,7 @@ import { ProfileCard } from '../../components/ProfileCard';
 import { useCurrentAslab, usePrakti } from '../../context/PraktiContext';
 import { PracticumLoading } from '../../features/data-praktikum/PracticumLoading';
 import { useLabPraktikum } from '../../features/laboratorium/hooks';
+import { StatusNotifikasiCard } from '../../features/notifikasi/StatusNotifikasiCard';
 import { colors, spacing, typography } from '../../theme';
 
 type Props = import('../../navigation/types').ScreenProps<'Tabs'>;
@@ -87,6 +88,8 @@ export function AslabHomeScreen({ navigation }: Props) {
             },
           ]}
         />
+
+        <StatusNotifikasiCard hanyaMasalah />
 
         <Text style={styles.section}>Lab Saya</Text>
         {labs.loading || labs.error ? (

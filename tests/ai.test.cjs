@@ -60,3 +60,15 @@ test('URL Hugging Face terdeteksi otomatis', () => {
   const lain = loadAi({ EXPO_PUBLIC_AI_API_URL: 'https://contoh.ac.id/predict' });
   assert.deepEqual(lain.buatBodyRequest('alasan'), { text: 'alasan' });
 });
+
+test('klasifikasi di perangkat berjalan otomatis tanpa EXPO_PUBLIC_AI_API_URL', async () => {
+  const tanpaEnv = loadAi({});
+  const sakit = await tanpaEnv.klasifikasiAlasan('sakit demam abis dari dokter');
+  assert.equal(sakit.kategori, 'Sakit');
+  assert.ok(sakit.confidence > 0.7 && sakit.confidence <= 1);
+
+  assert.equal((await tanpaEnv.klasifikasiAlasan('menghadiri acara pernikahan keluarga di luar kota')).kategori, 'Keluarga');
+  assert.equal((await tanpaEnv.klasifikasiAlasan('mengikuti lomba hackathon tingkat nasional mewakili kampus')).kategori, 'Akademik');
+  assert.equal((await tanpaEnv.klasifikasiAlasan('ban motor bocor dan terjebak macet di jalan')).kategori, 'Transportasi');
+  assert.equal((await tanpaEnv.klasifikasiAlasan('ada keperluan mendesak yang tidak bisa ditinggalkan')).kategori, 'Lainnya');
+});

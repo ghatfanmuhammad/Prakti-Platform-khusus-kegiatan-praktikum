@@ -12,6 +12,7 @@ import { ProfileCard } from '../../components/ProfileCard';
 import { StatusPill } from '../../components/StatusPill';
 import { useCurrentAsisten, usePrakti } from '../../context/PraktiContext';
 import { AsistenSessionPanel } from '../../features/asisten/AsistenSessionPanel';
+import { StatusNotifikasiCard } from '../../features/notifikasi/StatusNotifikasiCard';
 import { PracticumLoading } from '../../features/data-praktikum/PracticumLoading';
 import type { ScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
@@ -48,6 +49,8 @@ export function AsistenHomeScreen({ navigation }: Props) {
             { key: 'profil', label: 'Profil', icon: 'person-outline', onPress: () => navigation.navigate('Tabs', { screen: 'Profil' }) },
           ]}
         />
+
+        <StatusNotifikasiCard hanyaMasalah />
 
         <Text style={styles.section}>Sesi Berjalan</Text>
         {practicum && (practicum.loading || practicum.error) ? (

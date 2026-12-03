@@ -114,7 +114,7 @@ export async function saveRecord(
       if (recordId) tx.update(ref, { ...classPayload, updatedAt: now });
       else
         tx.set(ref, {
-          ...values,
+          ...classPayload,
           aslabUid: user.uid,
           participantCount: 0,
           scheduleCount: 0,

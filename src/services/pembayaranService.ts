@@ -41,6 +41,37 @@ export function subscribeDenda(
   );
 }
 
+export function subscribeDendaKelas(
+  classIds: string[],
+  onData: (hasil: HasilLangganan<Denda>) => void,
+  onError: (err: unknown) => void,
+) {
+  const ids = [...new Set(classIds)];
+  if (!ids.length) {
+    onData({ daftar: [], dariCache: false });
+    return () => {};
+  }
+  const hasilPerKelas = new Map<string, HasilLangganan<Denda>>();
+  const stops = ids.map((classId) => {
+    const q = query(collection(db, 'denda'), where('classId', '==', classId));
+    return onSnapshot(
+      q,
+      { includeMetadataChanges: true },
+      (snap) => {
+        const daftar = snap.docs.map((d) => ({ ...(d.data() as Omit<Denda, 'id'>), id: d.id }));
+        hasilPerKelas.set(classId, { daftar, dariCache: snap.metadata.fromCache });
+        if (hasilPerKelas.size === ids.length) {
+          const semua = [...hasilPerKelas.values()].flatMap((h) => h.daftar);
+          semua.sort((a, b) => b.tanggal.localeCompare(a.tanggal) || milidetik(b.createdAt) - milidetik(a.createdAt));
+          onData({ daftar: semua, dariCache: [...hasilPerKelas.values()].some((h) => h.dariCache) });
+        }
+      },
+      onError,
+    );
+  });
+  return () => stops.forEach((stop) => stop());
+}
+
 export function subscribePembayaran(
   praktikanId: string,
   onData: (hasil: HasilLangganan<Pembayaran>) => void,

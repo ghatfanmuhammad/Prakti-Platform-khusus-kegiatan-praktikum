@@ -76,3 +76,38 @@ test('sync removes a legacy token stored by this device only; inactive request s
   assert.equal(deletes.length, 1);
   assert.equal(storage.size, 1);
 });
+
+test('channel setup failure does not block permission check, and Android falls back to PermissionsAndroid', async () => {
+  const calls = [];
+  const channelError = load(registration, {
+    'react-native': { Platform: { OS: 'android', Version: 34 } },
+    'expo-notifications': {
+      AndroidImportance: { HIGH: 4 }, IosAuthorizationStatus: { PROVISIONAL: 3 },
+      setNotificationChannelAsync: async () => { throw new Error('channel unsupported'); },
+      getPermissionsAsync: async () => { calls.push('permission'); return { granted: true, canAskAgain: true }; },
+      requestPermissionsAsync: async () => ({ granted: true, canAskAgain: true }),
+    },
+  });
+  assert.deepEqual(await channelError.daftarkanPerangkat(), { kind: 'aktif' });
+  assert.deepEqual(calls, ['permission']);
+
+  const androidFallback = load(registration, {
+    'react-native': {
+      Platform: { OS: 'android', Version: 33 },
+      PermissionsAndroid: {
+        PERMISSIONS: { POST_NOTIFICATIONS: 'android.permission.POST_NOTIFICATIONS' },
+        RESULTS: { GRANTED: 'granted', DENIED: 'denied', NEVER_ASK_AGAIN: 'never_ask_again' },
+        check: async () => false,
+        request: async () => 'granted',
+      },
+    },
+    'expo-notifications': {
+      AndroidImportance: { HIGH: 4 }, IosAuthorizationStatus: { PROVISIONAL: 3 },
+      setNotificationChannelAsync: async () => {},
+      getPermissionsAsync: async () => { throw new Error('native unavailable'); },
+      requestPermissionsAsync: async () => { throw new Error('native unavailable'); },
+    },
+  });
+  assert.deepEqual(await androidFallback.daftarkanPerangkat(true), { kind: 'aktif' });
+  assert.deepEqual(await androidFallback.daftarkanPerangkat(false), { kind: 'izin_ditolak', bisaDimintaLagi: true });
+});
