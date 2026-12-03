@@ -75,6 +75,36 @@ export function tolakSemua<T>(rows: BarisTinjauan<T>[]): BarisTinjauan<T>[] {
 }
 
 /**
+ * Memvalidasi ulang seluruh baris tinjauan yang sudah ada (mis. saat mata kuliah target atau
+ * daftar akun berubah). Baris yang sebelumnya bermasalah dan kini valid otomatis diterima;
+ * penolakan manual pada baris yang sudah valid tetap dipertahankan.
+ */
+export function validasiUlangBaris<T>(
+  rows: BarisTinjauan<T>[],
+  revalidator: Revalidator<T>,
+  mapData?: (row: BarisTinjauan<T>) => T,
+): BarisTinjauan<T>[] {
+  if (rows.length === 0) return rows;
+  const nextItems = rows.map((row) => ({
+    id: row.id,
+    nomorBaris: row.nomorBaris,
+    data: mapData ? mapData(row) : row.data,
+  }));
+  const errorMap = revalidator(nextItems);
+  return nextItems.map((item, idx) => {
+    const prev = rows[idx];
+    const errors = errorMap.get(item.id) ?? [];
+    const newlyValid = prev.errors.length > 0 && errors.length === 0;
+    return {
+      ...prev,
+      data: item.data,
+      errors,
+      status: errors.length > 0 ? 'ditolak' : newlyValid ? 'diterima' : prev.status,
+    };
+  });
+}
+
+/**
  * Mengubah / melengkapi data satu baris lalu memvalidasi ulang seluruh baris
  * (agar pengecekan duplikat antar-baris ikut diperbarui).
  */

@@ -52,6 +52,7 @@ import {
   toggleStatusBaris,
   tolakSemua,
   ubahBaris,
+  validasiUlangBaris,
   type BarisTinjauan,
   type HasilSimpanMassal,
 } from '../../features/impor/review';
@@ -194,6 +195,11 @@ export function ImporAsprakScreen({
     [usersState.data, existingUids],
   );
 
+  const reviewedRows = useMemo(
+    () => validasiUlangBaris(rows, revalidator, (r) => lengkapiAsprak(r.data, usersState.data)),
+    [rows, revalidator, usersState.data],
+  );
+
   const singleMatch = useMemo(() => {
     if (!singleEmail.trim() && !singleKode.trim()) return null;
     const match = cariAkunAsprak(singleEmail, singleKode, usersState.data);
@@ -318,8 +324,8 @@ export function ImporAsprakScreen({
       setErrorMsg('Pilih Lab tujuan terlebih dahulu.');
       return;
     }
-    const targetRows = barisSiapSimpan(rows);
-    const dilewati = rows.length - targetRows.length;
+    const targetRows = barisSiapSimpan(reviewedRows);
+    const dilewati = reviewedRows.length - targetRows.length;
     if (targetRows.length === 0) {
       setErrorMsg('Tidak ada baris yang diterima dan valid untuk disimpan.');
       return;
@@ -330,6 +336,7 @@ export function ImporAsprakScreen({
     setPesan(null);
     let berhasil = 0;
     const galatBaris: { nomorBaris: number; pesan: string }[] = [];
+    const tersimpan = new Set<string>();
 
     for (const row of targetRows) {
       const matched = cariAkunAsprak(row.data.email, row.data.kodeAsprak, usersState.data);
@@ -348,6 +355,7 @@ export function ImporAsprakScreen({
           email: matched.akun.email,
         });
         berhasil += 1;
+        tersimpan.add(row.id);
       } catch (err) {
         galatBaris.push({
           nomorBaris: row.nomorBaris,
@@ -356,6 +364,8 @@ export function ImporAsprakScreen({
       }
     }
 
+    // Baris yang sudah tersimpan dikeluarkan dari tinjauan agar tidak tersimpan dua kali.
+    setRows(reviewedRows.filter((r) => !tersimpan.has(r.id)));
     setHasilSimpan({
       berhasil,
       dilewati,
@@ -681,20 +691,20 @@ export function ImporAsprakScreen({
                       icon="download-outline"
                       disabled={busy}
                       onPress={handleUnduhTemplate}
-                      style={styles.flex}
+                      style={[styles.flex, styles.compactBtn]}
                     />
                     <Button
                       label="Pilih CSV"
                       icon="document-attach-outline"
                       disabled={busy}
                       onPress={handlePilihCsv}
-                      style={styles.flex}
+                      style={[styles.flex, styles.compactBtn]}
                     />
                   </View>
                   {fileName ? <Text style={styles.fileInfo}>File aktif: {fileName}</Text> : null}
                 </Card>
 
-                {rows.length === 0 ? (
+                {reviewedRows.length === 0 ? (
                   <EmptyState
                     icon="document-text-outline"
                     title="Belum ada baris CSV"
@@ -702,14 +712,14 @@ export function ImporAsprakScreen({
                   />
                 ) : (
                   <DaftarTinjauan
-                    rows={rows}
+                    rows={reviewedRows}
                     busy={busy}
                     saveLabel="Tugaskan Asprak Valid"
                     hasilSimpan={hasilSimpan}
-                    onToggleStatus={(id) => setRows((prev) => toggleStatusBaris(prev, id))}
+                    onToggleStatus={(id) => setRows(toggleStatusBaris(reviewedRows, id))}
                     onEditRow={(row) => setEditingRow(row)}
-                    onAcceptAllValid={() => setRows((prev) => terimaSemuaValid(prev))}
-                    onRejectAll={() => setRows((prev) => tolakSemua(prev))}
+                    onAcceptAllValid={() => setRows(terimaSemuaValid(reviewedRows))}
+                    onRejectAll={() => setRows(tolakSemua(reviewedRows))}
                     onSave={handleSimpanBulk}
                     renderRowContent={(row) => {
                       const info = lengkapiAsprak(row.data, usersState.data);
@@ -889,7 +899,7 @@ export function ImporAsprakScreen({
                   onPress={() => {
                     if (!editingRow) return;
                     const enriched = lengkapiAsprak(editingRow.data, usersState.data);
-                    setRows((prev) => ubahBaris(prev, editingRow.id, enriched, revalidator));
+                    setRows(ubahBaris(reviewedRows, editingRow.id, enriched, revalidator));
                     setEditingRow(null);
                   }}
                   style={styles.flex}
@@ -936,6 +946,7 @@ const styles = StyleSheet.create({
   chipTextActive: { color: colors.surface },
   actionRow: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
+  compactBtn: { paddingHorizontal: spacing.sm },
   fileInfo: { ...typography.captionBold, color: colors.navyMuted },
   previewBox: {
     padding: spacing.md,

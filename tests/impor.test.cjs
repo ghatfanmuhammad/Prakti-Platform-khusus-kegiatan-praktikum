@@ -348,3 +348,93 @@ test('both identifiers must match even when the other supplied identifier is unk
   assert.equal(cariAkunAsprak('staff@example.test','wrong',people).akun,null);
   assert.equal(cariAkunAsprak('missing@example.test','ASP',people).akun,null);
 });
+
+test('validasiUlangBaris auto-accepts newly valid rows while preserving manual rejections', () => {
+  const mapped = pencocokan.petakanCsvLab(
+    csv.parseCsv('kode,nama_lab,lokasi,latitude,longitude,radius_meter,toleransi_menit,nominal_denda\nBD-A,Lab A,R1,-7.05,110.44,50,15,10000\nBD-B,Lab B,R2,-7.05,110.44,50,15,10000').rows,
+    '',
+  );
+  let rows = review.buatBarisTinjauan(mapped, pencocokan.buatRevalidatorLab('', []));
+  assert.equal(rows[0].status, 'ditolak');
+  assert.equal(rows[1].status, 'ditolak');
+
+  rows = review.validasiUlangBaris(
+    rows,
+    pencocokan.buatRevalidatorLab('Basis Data', []),
+    (r) => ({ ...r.data, namaPraktikum: 'Basis Data' }),
+  );
+  assert.equal(rows[0].status, 'diterima');
+  assert.equal(rows[1].status, 'diterima');
+
+  rows = review.tolakBaris(rows, rows[1].id);
+  rows = review.validasiUlangBaris(
+    rows,
+    pencocokan.buatRevalidatorLab('Basis Data', []),
+    (r) => ({ ...r.data, namaPraktikum: 'Basis Data' }),
+  );
+  assert.equal(rows[0].status, 'diterima');
+  assert.equal(rows[1].status, 'ditolak');
+});
+
+test('pilihFileCsv uses copyToCacheDirectory=false on Android and falls back to Blob XHR when File.text rejects', async () => {
+  const pickerCalls = [];
+  const loadTemplate = (fileTextImpl) =>
+    load(path.join(__dirname, '../src/features/impor/template.ts'), {
+      'expo-document-picker': {
+        getDocumentAsync: async (opts) => {
+          pickerCalls.push(opts);
+          return {
+            canceled: false,
+            assets: [{ name: 'labs.csv', uri: 'content://provider/labs.csv' }],
+          };
+        },
+      },
+      'expo-file-system': {
+        File: class {
+          constructor(uri) {
+            this.uri = uri;
+          }
+          text() {
+            return fileTextImpl(this.uri);
+          }
+        },
+        Paths: {},
+      },
+      'expo-sharing': {},
+      'react-native': { Platform: { OS: 'android' } },
+    });
+
+  const t1 = loadTemplate(async () => 'kode,nama_lab\nBD-A,Lab A');
+  const res1 = await t1.pilihFileCsv();
+  assert.equal(pickerCalls[0].copyToCacheDirectory, false);
+  assert.equal(res1.name, 'labs.csv');
+  assert.equal(res1.content, 'kode,nama_lab\nBD-A,Lab A');
+
+  const origXHR = globalThis.XMLHttpRequest;
+  const origFR = globalThis.FileReader;
+  globalThis.XMLHttpRequest = class {
+    open(_m, uri) {
+      this.uri = uri;
+    }
+    send() {
+      this.response = { text: 'kode,nama_lab\nBD-B,Lab B', uri: this.uri };
+      this.onload();
+    }
+  };
+  globalThis.FileReader = class {
+    readAsText(blob) {
+      this.result = blob.text;
+      this.onload();
+    }
+  };
+  try {
+    const t2 = loadTemplate(async () => {
+      throw new Error("Missing 'READ' permission for accessing the file.");
+    });
+    const res2 = await t2.pilihFileCsv();
+    assert.equal(res2.content, 'kode,nama_lab\nBD-B,Lab B');
+  } finally {
+    globalThis.XMLHttpRequest = origXHR;
+    globalThis.FileReader = origFR;
+  }
+});

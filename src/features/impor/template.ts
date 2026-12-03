@@ -78,7 +78,7 @@ export async function unduhTemplateCsv(template: CsvTemplateSpec): Promise<void>
   }
 
   const file = new File(Paths.cache, template.filename);
-  file.create({ overwrite: true });
+  file.create({ overwrite: true, intermediates: true });
   await file.write(content);
 
   const available = await Sharing.isAvailableAsync();
@@ -98,11 +98,40 @@ export interface FileCsvTerpilih {
   content: string;
 }
 
+/** Membaca isi teks dari URI lokal via BlobModule saat FileSystem menolak path cache non-scoped (Expo Go). */
+async function bacaUriViaBlob(uri: string): Promise<string> {
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => resolve(xhr.response as Blob);
+    xhr.onerror = () => reject(new Error('Gagal membaca file CSV yang dipilih.'));
+    xhr.responseType = 'blob';
+    xhr.open('GET', uri, true);
+    xhr.send(null);
+  });
+
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('Gagal mengonversi isi file CSV ke teks.'));
+    reader.readAsText(blob);
+  });
+}
+
+async function bacaTeksUriNative(uri: string): Promise<string> {
+  try {
+    return await new File(uri).text();
+  } catch {
+    return await bacaUriViaBlob(uri);
+  }
+}
+
 /** Membuka pemilih dokumen untuk mengambil file CSV lalu membaca isi teksnya. */
 export async function pilihFileCsv(): Promise<FileCsvTerpilih | null> {
   const result = await DocumentPicker.getDocumentAsync({
     type: ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', '*/*'],
-    copyToCacheDirectory: true,
+    // Di Android (khususnya Expo Go), copyToCacheDirectory: true menyalin file ke cache non-scoped
+    // yang ditolak FilePermissionService; membaca content:// langsung tetap aman lewat ContentResolver.
+    copyToCacheDirectory: Platform.OS === 'ios',
     multiple: false,
   });
 
@@ -118,7 +147,7 @@ export async function pilihFileCsv(): Promise<FileCsvTerpilih | null> {
     const res = await fetch(asset.uri);
     content = await res.text();
   } else {
-    content = await new File(asset.uri).text();
+    content = await bacaTeksUriNative(asset.uri);
   }
 
   return {
