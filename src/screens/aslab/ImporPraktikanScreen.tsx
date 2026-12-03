@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -46,6 +47,7 @@ import {
   toggleStatusBaris,
   tolakSemua,
   ubahBaris,
+  validasiUlangBaris,
   type BarisTinjauan,
   type HasilSimpanMassal,
 } from '../../features/impor/review';
@@ -136,6 +138,20 @@ export function ImporPraktikanScreen({
     };
   }, [aslab, isDemo, usersState.attempt]);
 
+  const fokusPertama = useRef(true);
+  const muatUlangAkun = useCallback(() => {
+    setUsersState((prev) => ({ ...prev, attempt: prev.attempt + 1 }));
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      if (fokusPertama.current) {
+        fokusPertama.current = false;
+        return;
+      }
+      muatUlangAkun();
+    }, [muatUlangAkun]),
+  );
+
   useEffect(() => {
     if (!aslab || isDemo) return;
     return subscribeRiwayatPindah(
@@ -165,6 +181,11 @@ export function ImporPraktikanScreen({
   const revalidator = useMemo(
     () => buatRevalidatorPraktikan(usersState.data, existingUids),
     [usersState.data, existingUids],
+  );
+
+  const reviewedRows = useMemo(
+    () => validasiUlangBaris(rows, revalidator, (r) => lengkapiPraktikan(r.data, usersState.data)),
+    [rows, revalidator, usersState.data],
   );
 
   const singleMatch = useMemo(() => {
@@ -265,8 +286,8 @@ export function ImporPraktikanScreen({
       setErrorMsg('Pilih Lab tujuan terlebih dahulu.');
       return;
     }
-    const targetRows = barisSiapSimpan(rows);
-    const dilewati = rows.length - targetRows.length;
+    const targetRows = barisSiapSimpan(reviewedRows);
+    const dilewati = reviewedRows.length - targetRows.length;
     if (targetRows.length === 0) {
       setErrorMsg('Tidak ada baris yang diterima dan valid untuk disimpan.');
       return;
@@ -277,6 +298,7 @@ export function ImporPraktikanScreen({
     setPesan(null);
     let berhasil = 0;
     const galatBaris: { nomorBaris: number; pesan: string }[] = [];
+    const tersimpan = new Set<string>();
 
     for (const row of targetRows) {
       const matched = cariAkunPraktikan(row.data.nim, row.data.email, usersState.data);
@@ -294,6 +316,7 @@ export function ImporPraktikanScreen({
           nim: matched.akun.nimOrCode,
         });
         berhasil += 1;
+        tersimpan.add(row.id);
       } catch (err) {
         galatBaris.push({
           nomorBaris: row.nomorBaris,
@@ -302,6 +325,8 @@ export function ImporPraktikanScreen({
       }
     }
 
+    // Baris yang sudah tersimpan dikeluarkan dari tinjauan agar tidak tersimpan dua kali.
+    setRows(reviewedRows.filter((r) => !tersimpan.has(r.id)));
     setHasilSimpan({
       berhasil,
       dilewati,
@@ -548,20 +573,20 @@ export function ImporPraktikanScreen({
                       icon="download-outline"
                       disabled={busy}
                       onPress={handleUnduhTemplate}
-                      style={styles.flex}
+                      style={[styles.flex, styles.compactBtn]}
                     />
                     <Button
                       label="Pilih CSV"
                       icon="document-attach-outline"
                       disabled={busy}
                       onPress={handlePilihCsv}
-                      style={styles.flex}
+                      style={[styles.flex, styles.compactBtn]}
                     />
                   </View>
                   {fileName ? <Text style={styles.fileInfo}>File aktif: {fileName}</Text> : null}
                 </Card>
 
-                {rows.length === 0 ? (
+                {reviewedRows.length === 0 ? (
                   <EmptyState
                     icon="document-text-outline"
                     title="Belum ada baris CSV"
@@ -569,14 +594,14 @@ export function ImporPraktikanScreen({
                   />
                 ) : (
                   <DaftarTinjauan
-                    rows={rows}
+                    rows={reviewedRows}
                     busy={busy}
                     saveLabel="Masukkan Praktikan Valid"
                     hasilSimpan={hasilSimpan}
-                    onToggleStatus={(id) => setRows((prev) => toggleStatusBaris(prev, id))}
+                    onToggleStatus={(id) => setRows(toggleStatusBaris(reviewedRows, id))}
                     onEditRow={(row) => setEditingRow(row)}
-                    onAcceptAllValid={() => setRows((prev) => terimaSemuaValid(prev))}
-                    onRejectAll={() => setRows((prev) => tolakSemua(prev))}
+                    onAcceptAllValid={() => setRows(terimaSemuaValid(reviewedRows))}
+                    onRejectAll={() => setRows(tolakSemua(reviewedRows))}
                     onSave={handleSimpanBulk}
                     renderRowContent={(row) => {
                       const info = lengkapiPraktikan(row.data, usersState.data);
@@ -691,8 +716,8 @@ export function ImporPraktikanScreen({
                   onPress={() => {
                     if (!editingRow) return;
                     const enriched = lengkapiPraktikan(editingRow.data, usersState.data);
-                    setRows((prev) =>
-                      ubahBaris(prev, editingRow.id, enriched, revalidator),
+                    setRows(
+                      ubahBaris(reviewedRows, editingRow.id, enriched, revalidator),
                     );
                     setEditingRow(null);
                   }}
@@ -740,6 +765,7 @@ const styles = StyleSheet.create({
   chipTextActive: { color: colors.surface },
   actionRow: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
+  compactBtn: { paddingHorizontal: spacing.sm },
   fileInfo: { ...typography.captionBold, color: colors.navyMuted },
   previewBox: {
     padding: spacing.md,

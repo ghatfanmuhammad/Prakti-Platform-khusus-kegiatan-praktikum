@@ -32,6 +32,7 @@ import {
   toggleStatusBaris,
   tolakSemua,
   ubahBaris,
+  validasiUlangBaris,
   type BarisTinjauan,
   type HasilSimpanMassal,
 } from '../../features/impor/review';
@@ -107,21 +108,10 @@ export function ImporLabScreen({ navigation }: { navigation: any }) {
     setRows((prev) => {
       if (prev.length === 0) return prev;
       const nextRev = buatRevalidatorLab(nextMatkul, labs.data);
-      const boundItems = prev.map((r) => ({
-        id: r.id,
-        nomorBaris: r.nomorBaris,
-        data: { ...r.data, namaPraktikum: nextMatkul.trim() },
+      return validasiUlangBaris(prev, nextRev, (r) => ({
+        ...r.data,
+        namaPraktikum: nextMatkul.trim(),
       }));
-      const errMap = nextRev(boundItems);
-      return prev.map((r) => {
-        const errors = errMap.get(r.id) ?? [];
-        return {
-          ...r,
-          data: { ...r.data, namaPraktikum: nextMatkul.trim() },
-          errors,
-          status: errors.length > 0 ? 'ditolak' : r.status,
-        };
-      });
     });
   };
 
@@ -329,14 +319,14 @@ export function ImporLabScreen({ navigation }: { navigation: any }) {
                   icon="download-outline"
                   disabled={busy}
                   onPress={handleUnduhTemplate}
-                  style={styles.flex}
+                  style={[styles.flex, styles.compactBtn]}
                 />
                 <Button
                   label="Pilih CSV"
                   icon="document-attach-outline"
                   disabled={busy}
                   onPress={handlePilihCsv}
-                  style={styles.flex}
+                  style={[styles.flex, styles.compactBtn]}
                 />
               </View>
               {fileName ? <Text style={styles.fileInfo}>File aktif: {fileName}</Text> : null}
@@ -612,6 +602,7 @@ const styles = StyleSheet.create({
   chipTextActive: { color: colors.surface },
   actionRow: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
+  compactBtn: { paddingHorizontal: spacing.sm },
   fileInfo: { ...typography.captionBold, color: colors.navyMuted },
   errorBanner: {
     flexDirection: 'row',
